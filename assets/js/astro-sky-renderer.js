@@ -1,0 +1,443 @@
+window.astroSkyRenderer = (() => {
+  "use strict";
+
+  const { createPlateProjection, dot, project, skyDirection } = window.astroSkyProjection;
+
+  const toDegrees = 180 / Math.PI;
+  const detailTextureLimit = 2048;
+  const detailCacheLimit = 2;
+
+  function angleBetween(a, b) {
+    return Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) * toDegrees;
+  }
+
+  function positionInView(point, camera, padding = 0) {
+    return point && point.x >= -padding && point.x <= camera.width + padding
+      && point.y >= -padding && point.y <= camera.height + padding;
+  }
+
+  function prepareCatalog({ stars = [], constellations = [] }) {
+    return {
+      stars: stars.map(([ra, dec, magnitude, color]) => ({
+        direction: skyDirection(ra, dec),
+        magnitude,
+        color: color == null ? "#e5edff" : color < 0.35 ? "#b5d0ff" : color > 0.95 ? "#ffd2a5" : "#edf0ef"
+      })),
+      constellations: constellations.map(({ name, segments }) => {
+        const indices = [...new Set(segments.flat())];
+        const center = [0, 0, 0];
+        for (const index of indices) {
+          skyDirection(...stars[index]).forEach((component, axis) => { center[axis] += component; });
+        }
+        const length = Math.hypot(...center);
+        return { name, segments, direction: center.map(component => component / length) };
+      })
+    };
+  }
+
+  function preparePlate(wcs) {
+    const toSky = createPlateProjection(wcs);
+    const { width, height } = wcs;
+    const sample = (u, v) => toSky(width * u, height * v);
+    const direction = toSky(width / 2, height / 2);
+    const corners = [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) => toSky(x, y));
+    const radius = Math.max(...corners.map(corner => angleBetween(direction, corner)));
+    const steps = radius > 9 ? 22 : 5;
+    const mesh = Array.from({ length: steps + 1 }, (_, y) =>
+      Array.from({ length: steps + 1 }, (_, x) => toSky(width * x / steps, height * y / steps))
+    );
+    const perimeter = [];
+    for (let index = 0; index < steps; index += 1) perimeter.push(mesh[0][index]);
+    for (let index = 0; index < steps; index += 1) perimeter.push(mesh[index][steps]);
+    for (let index = steps; index > 0; index -= 1) perimeter.push(mesh[steps][index]);
+    for (let index = steps; index > 0; index -= 1) perimeter.push(mesh[index][0]);
+    return { direction, radius, steps, mesh, perimeter, sample, sourceSize: Math.max(width, height) };
+  }
+
+  function drawStars(context, camera, catalog, showLines) {
+    const { width, height, fov } = camera;
+    const limit = fov > 62 ? 5.25 : 6;
+    const points = catalog.stars.map(star =>
+      star.magnitude <= limit || showLines ? project(star.direction, camera) : null
+    );
+
+    if (showLines) {
+      context.strokeStyle = "rgba(116, 154, 191, .27)";
+      context.lineWidth = 1;
+      context.beginPath();
+      for (const { segments } of catalog.constellations) {
+        for (const [a, b] of segments) {
+          const p = points[a], q = points[b];
+          if (!p || !q || !(positionInView(p, camera, 100) || positionInView(q, camera, 100))) continue;
+          context.moveTo(p.x, p.y);
+          context.lineTo(q.x, q.y);
+        }
+      }
+      context.stroke();
+
+      context.fillStyle = "#819ab2";
+      context.font = "12px system-ui, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const labels = [];
+      for (const { name, direction } of catalog.constellations) {
+        const point = project(direction, camera);
+        if (!positionInView(point, camera, -18) || point.y < 48 || point.y > height - 65) continue;
+        const halfWidth = context.measureText(name).width / 2 + 8;
+        if (point.x - halfWidth < 0 || point.x + halfWidth > width) continue;
+        if (labels.some(label => Math.abs(label.y - point.y) < 23 && Math.abs(label.x - point.x) < label.halfWidth + halfWidth)) continue;
+        labels.push({ x: point.x, y: point.y, halfWidth });
+        context.fillText(name, point.x, point.y);
+      }
+    }
+
+    for (const [index, star] of catalog.stars.entries()) {
+      if (star.magnitude > limit) break;
+      const point = points[index];
+      if (!positionInView(point, camera, 3)) continue;
+      const brightness = Math.max(0, 6 - star.magnitude);
+      const radius = Math.min(2.45, 0.48 + 0.12 * Math.pow(brightness, 1.46));
+      context.fillStyle = star.color;
+      if (star.magnitude < 1.6) {
+        context.globalAlpha = .18;
+        context.beginPath();
+        context.arc(point.x, point.y, radius + 1.65, 0, 2 * Math.PI);
+        context.fill();
+      }
+      context.globalAlpha = Math.min(1, .35 + brightness * .15);
+      context.beginPath();
+      context.arc(point.x, point.y, radius, 0, 2 * Math.PI);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+  }
+
+  function softenEdges(image, limit = Infinity, previewSize) {
+    const scale = Math.min(1, limit / Math.max(image.naturalWidth, image.naturalHeight));
+    const texture = document.createElement("canvas");
+    texture.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    texture.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = texture.getContext("2d");
+    const { width, height } = texture;
+    if (!context) return null;
+    context.drawImage(image, 0, 0, width, height);
+    context.globalCompositeOperation = "destination-in";
+    const featherRatio = previewSize ? Math.max(width, height) / previewSize : 1;
+    const feather = Math.min(0.10 * Math.min(width, height), 70 * featherRatio);
+
+    for (const [x, y, size] of [[width, 0, width], [0, height, height]]) {
+      const fade = context.createLinearGradient(0, 0, x, y);
+      fade.addColorStop(0, "transparent");
+      fade.addColorStop(feather / size, "#fff");
+      fade.addColorStop(1 - feather / size, "#fff");
+      fade.addColorStop(1, "transparent");
+      context.fillStyle = fade;
+      context.fillRect(0, 0, width, height);
+    }
+    return texture;
+  }
+
+  function boundsOf(points) {
+    const visible = points.filter(Boolean);
+    if (!visible.length) return null;
+    return {
+      left: Math.min(...visible.map(point => point.x)),
+      right: Math.max(...visible.map(point => point.x)),
+      top: Math.min(...visible.map(point => point.y)),
+      bottom: Math.max(...visible.map(point => point.y))
+    };
+  }
+
+  function boundsInView(bounds, camera) {
+    return bounds && bounds.right >= 0 && bounds.bottom >= 0 && bounds.left <= camera.width && bounds.top <= camera.height;
+  }
+
+  function projectPerimeter(perimeter, camera) {
+    const near = .025;
+    const outline = [];
+    let previous = perimeter.at(-1);
+    let previousDepth = dot(previous, camera.forward);
+    for (const direction of perimeter) {
+      const depth = dot(direction, camera.forward);
+      if ((depth >= near) !== (previousDepth >= near)) {
+        const fraction = (near - previousDepth) / (depth - previousDepth);
+        const intersection = previous.map((component, index) => component + fraction * (direction[index] - component));
+        outline.push(project(intersection, camera));
+      }
+      if (depth >= near) outline.push(project(direction, camera));
+      previous = direction;
+      previousDepth = depth;
+    }
+    return outline;
+  }
+
+  function clipTriangle(context, a, b, c) {
+    const x = (a.x + b.x + c.x) / 3;
+    const y = (a.y + b.y + c.y) / 3;
+    context.beginPath();
+    for (const point of [a, b, c]) {
+      const scale = .7 / Math.max(.7, Math.hypot(point.x - x, point.y - y));
+      context.lineTo(point.x + (point.x - x) * scale, point.y + (point.y - y) * scale);
+    }
+    context.closePath();
+    context.clip();
+  }
+
+  function drawTriangle(context, texture, a, b, c, x, y, dx, dy) {
+    context.save();
+    // Slightly overlap neighboring triangles to avoid anti-aliased seams.
+    clipTriangle(context, a, b, c);
+    const xx = (b.x - a.x) / dx;
+    const xy = (b.y - a.y) / dx;
+    const yx = (c.x - a.x) / dy;
+    const yy = (c.y - a.y) / dy;
+    context.transform(xx, xy, yx, yy, a.x - xx * x - yx * y, a.y - xy * x - yy * y);
+    context.drawImage(texture, 0, 0);
+    context.restore();
+  }
+
+  function drawTexture(context, camera, { plate }, texture) {
+    const { steps, mesh, sample } = plate;
+    const points = mesh.map(row => row.map(direction => project(direction, camera)));
+    const dx = texture.width / steps;
+    const dy = texture.height / steps;
+
+    function drawCell(a, b, c, d, x, y, w, h, levels) {
+      if (![a, b, c, d].every(point => point && point.depth > .025)) return;
+      const bounds = boundsOf([a, b, c, d]);
+      if (!boundsInView(bounds, camera)) return;
+      if (levels && Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top) > 155) {
+        const halfWidth = w / 2, halfHeight = h / 2;
+        const halfwayX = x + halfWidth, halfwayY = y + halfHeight;
+        const midpoint = (px, py) => project(sample(px / texture.width, py / texture.height), camera);
+        const top = midpoint(halfwayX, y), bottom = midpoint(halfwayX, y + h);
+        const left = midpoint(x, halfwayY), right = midpoint(x + w, halfwayY);
+        const center = midpoint(halfwayX, halfwayY);
+        drawCell(a, top, left, center, x, y, halfWidth, halfHeight, levels - 1);
+        drawCell(top, b, center, right, halfwayX, y, halfWidth, halfHeight, levels - 1);
+        drawCell(left, center, c, bottom, x, halfwayY, halfWidth, halfHeight, levels - 1);
+        drawCell(center, right, bottom, d, halfwayX, halfwayY, halfWidth, halfHeight, levels - 1);
+        return;
+      }
+      drawTriangle(context, texture, a, b, c, x, y, w, h);
+      drawTriangle(context, texture, d, c, b, x + w, y + h, -w, -h);
+    }
+
+    for (let y = 0; y < steps; y += 1) {
+      for (let x = 0; x < steps; x += 1) {
+        const a = points[y][x], b = points[y][x + 1];
+        const c = points[y + 1][x], d = points[y + 1][x + 1];
+        drawCell(a, b, c, d, x * dx, y * dy, dx, dy, 5);
+      }
+    }
+  }
+
+  function isInside(point, outline) {
+    let inside = false;
+    for (let i = 0, j = outline.length - 1; i < outline.length; j = i, i += 1) {
+      const a = outline[i], b = outline[j];
+      if ((a.y > point.y) !== (b.y > point.y)
+        && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }
+
+  function createSkyRenderer(canvas, requestRender) {
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("Canvas is unavailable");
+    const scratch = document.createElement("canvas");
+    const scratchContext = scratch.getContext("2d");
+    const previews = new Map();
+    const details = new Map();
+    const unavailableDetails = new Set();
+    let wantedDetail;
+    let detailTimer;
+    let loadingDetail = false;
+    let footprints = [];
+
+    function getPreview(entry) {
+      if (previews.has(entry.id)) return previews.get(entry.id);
+      previews.set(entry.id, null);
+      const image = new Image();
+      image.decoding = "async";
+      image.onload = () => {
+        previews.set(entry.id, softenEdges(image));
+        requestRender();
+      };
+      image.src = entry.thumbnail;
+      return null;
+    }
+
+    function getDetail(id) {
+      const texture = details.get(id);
+      if (texture) {
+        details.delete(id);
+        details.set(id, texture);
+      }
+      return texture;
+    }
+
+    function loadDetail() {
+      detailTimer = undefined;
+      const { entry, previewSize } = wantedDetail;
+      const image = new Image();
+      loadingDetail = true;
+      image.decoding = "async";
+      image.fetchPriority = "low";
+
+      function finish() {
+        loadingDetail = false;
+        requestRender();
+      }
+
+      image.onload = () => {
+        if (wantedDetail?.entry.id === entry.id) {
+          const texture = softenEdges(image, detailTextureLimit, previewSize);
+          if (texture && Math.max(texture.width, texture.height) > previewSize) {
+            if (details.size >= detailCacheLimit) {
+              const oldest = details.keys().next().value;
+              const evicted = details.get(oldest);
+              evicted.width = evicted.height = 0;
+              details.delete(oldest);
+            }
+            details.set(entry.id, texture);
+          } else {
+            unavailableDetails.add(entry.id);
+          }
+        }
+        finish();
+      };
+      image.onerror = () => {
+        unavailableDetails.add(entry.id);
+        finish();
+      };
+      image.src = entry.detailSrc;
+    }
+
+    function queueDetail(candidate) {
+      if (candidate?.entry.id !== wantedDetail?.entry.id) {
+        clearTimeout(detailTimer);
+        detailTimer = undefined;
+      }
+      wantedDetail = candidate;
+      if (!candidate || detailTimer !== undefined || loadingDetail) return;
+      const { id } = candidate.entry;
+      if (details.has(id) || unavailableDetails.has(id)) return;
+      // Wait for the view to settle before loading a larger texture.
+      detailTimer = setTimeout(loadDetail, 180);
+    }
+
+    function draw(camera, catalog, entries, { pixelRatio, showLines, showImages, highlighted, selected }) {
+      const { width, height } = camera;
+      if (scratch.width !== canvas.width || scratch.height !== canvas.height) {
+        scratch.width = canvas.width;
+        scratch.height = canvas.height;
+      }
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      const backdrop = context.createRadialGradient(width * .46, height * .45, 0, width * .46, height * .45, Math.hypot(width, height) * .65);
+      backdrop.addColorStop(0, "#101214");
+      backdrop.addColorStop(.7, "#0b0c0e");
+      backdrop.addColorStop(1, "#060708");
+      context.fillStyle = backdrop;
+      context.fillRect(0, 0, width, height);
+      drawStars(context, camera, catalog, showLines);
+
+      footprints = [];
+      if (!showImages) {
+        queueDetail();
+        return;
+      }
+      const diagonalScale = Math.hypot(width, height) / (2 * camera.focalLength);
+      const diagonalFov = Math.atan(diagonalScale) * toDegrees;
+
+      for (const entry of entries) {
+        const { plate } = entry;
+        if (!plate || angleBetween(camera.forward, entry.direction) > diagonalFov + plate.radius + 3) continue;
+        // A wide-field thumbnail becomes a blur when the view covers only a small part of it.
+        const magnification = Math.tan(plate.radius / toDegrees) / diagonalScale;
+        const opacity = plate.radius > 9 ? .82 * Math.max(0, Math.min(1, (7 - magnification) / 4)) : 1;
+        if (!opacity) continue;
+        const anchor = project(entry.direction, camera);
+        const outline = projectPerimeter(plate.perimeter, camera);
+        const bounds = boundsOf(outline);
+        const size = bounds ? Math.max(bounds.right - bounds.left, bounds.bottom - bounds.top) : 0;
+        if (!positionInView(anchor, camera, 18) && !boundsInView(bounds, camera)) continue;
+        footprints.push({ entry, anchor, outline, size, opacity, magnification });
+      }
+      footprints.sort((a, b) => b.size - a.size);
+
+      // Draw detailed fields over wider ones. Feathered edges soften each boundary.
+      const center = { x: width / 2, y: height / 2 };
+      let detailCandidate;
+      for (const { entry, outline, size, opacity, magnification } of footprints) {
+        if (size < 10) continue;
+        const preview = getPreview(entry);
+        if (!preview) continue;
+        const previewSize = Math.max(preview.width, preview.height);
+        const needsDetail = entry.detailSrc && entry.plate.sourceSize > previewSize
+          && size * pixelRatio > 1.15 * previewSize && (entry.plate.radius <= 9 || magnification > 2);
+        const selectedCandidate = detailCandidate && detailCandidate.entry.id === selected;
+        if (needsDetail && (entry.id === selected || (!selectedCandidate && isInside(center, outline)))) {
+          detailCandidate = { entry, previewSize };
+        }
+        const texture = (needsDetail && getDetail(entry.id)) || preview;
+        scratchContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        scratchContext.clearRect(0, 0, width, height);
+        drawTexture(scratchContext, camera, entry, texture);
+        context.globalAlpha = opacity;
+        context.drawImage(scratch, 0, 0, width, height);
+      }
+      queueDetail(detailCandidate);
+      context.globalAlpha = 1;
+
+      for (const { entry, anchor, outline, size } of footprints) {
+        const active = entry.id === highlighted || entry.id === selected;
+        context.lineWidth = active ? 1.5 : 1;
+        context.strokeStyle = active ? "#c3eeff" : "#76b9cf";
+        context.globalAlpha = active ? 1 : .57;
+        if (size >= 18) {
+          context.beginPath();
+          for (const point of outline) context.lineTo(point.x, point.y);
+          context.closePath();
+          context.stroke();
+        }
+        if (positionInView(anchor, camera, 12) && size < 18) {
+          const radius = active ? 6 : 4;
+          context.beginPath();
+          context.moveTo(anchor.x, anchor.y - radius);
+          context.lineTo(anchor.x + radius, anchor.y);
+          context.lineTo(anchor.x, anchor.y + radius);
+          context.lineTo(anchor.x - radius, anchor.y);
+          context.closePath();
+          context.fillStyle = "#101b28";
+          context.fill();
+          context.stroke();
+        }
+      }
+      context.globalAlpha = 1;
+    }
+
+    function hitTest(point, tolerance) {
+      let nearestMarker = null;
+      let distance = tolerance;
+      for (const { entry, anchor, size } of footprints) {
+        if (!anchor || size >= 18) continue;
+        const nextDistance = Math.hypot(point.x - anchor.x, point.y - anchor.y);
+        if (nextDistance < distance) {
+          distance = nextDistance;
+          nearestMarker = entry;
+        }
+      }
+      if (nearestMarker) return nearestMarker;
+      for (let index = footprints.length - 1; index >= 0; index -= 1) {
+        const { entry, outline } = footprints[index];
+        if (isInside(point, outline)) return entry;
+      }
+      return null;
+    }
+
+    return { draw, hitTest };
+  }
+
+  return { createSkyRenderer, prepareCatalog, preparePlate };
+})();
