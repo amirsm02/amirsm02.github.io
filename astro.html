@@ -7,7 +7,7 @@
   <meta name="description" content="Astrophotography by Amir Shapour Mohammadi. Explore galaxies, nebulae and the Solar System, with full-resolution images and capture details.">
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
-  <link rel="stylesheet" href="./assets/css/astro-theme.css">
+  <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261203-3">
   <style>
     :root { --gap: 12px; }
     html { scroll-behavior: smooth; }
@@ -376,8 +376,8 @@
   <header class="site-header">
     <h1 class="site-title">Amir Shapour Mohammadi</h1>
     <nav aria-label="Astrophotography navigation">
-      <a class="home-link" href="./astro.html" aria-current="page">Gallery</a>
-      <a class="home-link" href="./astro-sky.html">Sky Atlas</a>
+      <a class="home-link" href="./astro.html?v=20261203-3" aria-current="page">Gallery</a>
+      <a id="atlas-nav-link" class="home-link" href="./astro-sky.html?v=20261203-3">Sky Atlas</a>
       <a class="home-link" href="https://amirshapourmohammadi.com/">Home</a>
     </nav>
   </header>
@@ -448,8 +448,8 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js"></script>
-  <script src="./assets/data/astro-sky-plates.js"></script>
+  <script src="./assets/js/astro-images.js?v=20261203-3"></script>
+  <script src="./assets/data/astro-sky-plates.js?v=20261203-3"></script>
   <script>
     "use strict";
 
@@ -465,6 +465,7 @@
     const lightbox = document.getElementById("lightbox");
     const lightboxImage = document.getElementById("lightboxImage");
     const viewInSkyAtlas = document.getElementById("viewInSkyAtlas");
+    const atlasHref = document.getElementById("atlas-nav-link").getAttribute("href");
     const viewport = document.getElementById("imageViewport");
     const closeButton = document.getElementById("closeLightbox");
     const zoomButton = document.getElementById("zoomImage");
@@ -623,7 +624,7 @@
       document.getElementById("originalImage").href = item.src;
       viewInSkyAtlas.hidden = !Object.hasOwn(skyPlates, item.id);
       if (viewInSkyAtlas.hidden) viewInSkyAtlas.removeAttribute("href");
-      else viewInSkyAtlas.href = "./astro-sky.html#" + item.id;
+      else viewInSkyAtlas.href = atlasHref + "#" + item.id;
       document.getElementById("lightboxTitle").textContent = item.title;
       document.getElementById("lightboxCategory").textContent = item.category;
       document.getElementById("imageDescription").textContent = item.description;

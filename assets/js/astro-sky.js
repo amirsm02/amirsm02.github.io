@@ -22,6 +22,7 @@
   const scaleBar = byId("sky-scale-bar");
   const moonDisc = byId("sky-moon-disc");
   const moonNote = byId("sky-moon-note");
+  const galleryHref = byId("gallery-nav-link")?.getAttribute("href") ?? "./astro.html";
 
   const minimumFov = 0.14;
   const defaultFov = 44;
@@ -86,16 +87,19 @@
     const larger = moonWidth < minimumMoonWidth;
     const comparison = smaller ? moonRatioFormat.format(moonDiameter / span) : "";
     const note = smaller ? `Shown smaller · ${comparison}× ruler` : larger ? "Shown larger" : "";
-    if (scaleLabel.textContent !== label || moonNote.textContent !== note) {
+    if (scaleLabel.textContent !== label || (moonNote && moonNote.textContent !== note)) {
       scaleLabel.textContent = label;
-      moonNote.textContent = note;
-      moonNote.hidden = !note;
+      if (moonNote) {
+        moonNote.textContent = note;
+        moonNote.hidden = !note;
+      }
       const rulerLengths = span === moonDiameter ? "one ruler length" : `${comparison} ruler lengths`;
       const diagram = smaller ? ` The drawing is reduced. The Moon spans about ${rulerLengths}.`
         : larger ? " The Moon drawing is enlarged." : "";
       scale.setAttribute("aria-label", `Angular scale at map center. ${value} ${unit}${value === 1 ? "" : "s"}. The Moon is about half a degree across.${diagram}`);
     }
     scaleBar.style.width = pixelsAcross(span) + "px";
+    moonDisc.hidden = false;
     moonDisc.style.width = moonDisc.style.height = Math.max(minimumMoonWidth, Math.min(maximumMoonWidth, moonWidth)) + "px";
     scale.hidden = false;
   }
@@ -436,7 +440,7 @@
         ...image, plate, direction: plate?.direction,
         thumbnail: thumbnailPath(image.src),
         detailSrc: plate ? `./astro_details/${image.id}.webp` : null,
-        galleryUrl: "./astro.html#" + image.id
+        galleryUrl: galleryHref + "#" + image.id
       };
     });
     const featured = ["orion-running-man", "horsehead-flame", "pleiades", "andromeda", "whirlpool", "milky-way"];
