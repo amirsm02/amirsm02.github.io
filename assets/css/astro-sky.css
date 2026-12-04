@@ -50,7 +50,8 @@ main { max-width: 1920px; margin-inline: auto; padding: 0 clamp(12px, 2vw, 28px)
 }
 #sky-canvas.has-target { cursor: pointer; }
 #sky-canvas.is-dragging { cursor: grabbing; }
-#sky-canvas:focus-visible { outline-offset: -3px; }
+#sky-canvas:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
+#sky-canvas.is-pointer-focused:focus { outline: none; }
 
 .sky-direction {
   display: flex;
@@ -95,6 +96,7 @@ main { max-width: 1920px; margin-inline: auto; padding: 0 clamp(12px, 2vw, 28px)
 .sky-scale-bar { height: .3rem; border: solid currentColor; border-width: 0 1px 1px; }
 .sky-moon-reference { display: grid; justify-items: end; gap: .25rem; white-space: nowrap; color: #c1c1c1; }
 .sky-moon-disc { border: 1px solid currentColor; border-radius: 50%; background: #bdbdbd21; }
+.sky-moon-note { color: var(--muted); }
 .sky-tooltip, .sky-message {
   position: absolute;
   z-index: 4;

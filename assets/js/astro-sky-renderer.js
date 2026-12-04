@@ -391,17 +391,20 @@ window.astroSkyRenderer = (() => {
       context.globalAlpha = 1;
 
       for (const { entry, anchor, outline, size } of footprints) {
-        const active = entry.id === highlighted || entry.id === selected;
-        context.lineWidth = active ? 1.5 : 1;
-        context.strokeStyle = active ? "#c3eeff" : "#76b9cf";
-        context.globalAlpha = active ? 1 : .57;
         if (size >= 18) {
+          context.lineWidth = 1;
+          context.strokeStyle = "#d6d6d6";
+          context.globalAlpha = entry.id === highlighted ? .5 : .28;
           context.beginPath();
           for (const point of outline) context.lineTo(point.x, point.y);
           context.closePath();
           context.stroke();
         }
         if (positionInView(anchor, camera, 12) && size < 18) {
+          const active = entry.id === highlighted || entry.id === selected;
+          context.lineWidth = active ? 1.5 : 1;
+          context.strokeStyle = active ? "#c3eeff" : "#76b9cf";
+          context.globalAlpha = active ? 1 : .57;
           const radius = active ? 6 : 4;
           context.beginPath();
           context.moveTo(anchor.x, anchor.y - radius);

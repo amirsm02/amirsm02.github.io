@@ -21,9 +21,12 @@
   const scaleLabel = byId("sky-scale-label");
   const scaleBar = byId("sky-scale-bar");
   const moonDisc = byId("sky-moon-disc");
+  const moonNote = byId("sky-moon-note");
 
   const minimumFov = 0.14;
   const defaultFov = 44;
+  const moonDiameter = 1800;
+  const moonRatioFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const scaleSteps = [45, 30, 20, 15, 10, 5, 3, 2, 1];
   const scaleSpans = [3600, 60, 1].flatMap(unit => scaleSteps.map(step => step * unit));
   const home = { ra: 72, dec: 8, roll: 0 };
@@ -76,15 +79,24 @@
     const value = span / factor;
     const label = value + symbol;
     const pixelsAcross = angle => 2 * focalLength * Math.tan(angle * radiansPerArcsecond / 2);
-    if (scaleLabel.textContent !== label) {
+    const moonWidth = pixelsAcross(moonDiameter);
+    const minimumMoonWidth = 6;
+    const maximumMoonWidth = Math.min(64, width * .22);
+    const smaller = moonWidth > maximumMoonWidth;
+    const larger = moonWidth < minimumMoonWidth;
+    const comparison = smaller ? moonRatioFormat.format(moonDiameter / span) : "";
+    const note = smaller ? `Shown smaller · ${comparison}× ruler` : larger ? "Shown larger" : "";
+    if (scaleLabel.textContent !== label || moonNote.textContent !== note) {
       scaleLabel.textContent = label;
-      scale.setAttribute("aria-label", `Angular scale at map center. ${value} ${unit}${value === 1 ? "" : "s"}. The Moon is about half a degree across.`);
+      moonNote.textContent = note;
+      moonNote.hidden = !note;
+      const rulerLengths = span === moonDiameter ? "one ruler length" : `${comparison} ruler lengths`;
+      const diagram = smaller ? ` The drawing is reduced. The Moon spans about ${rulerLengths}.`
+        : larger ? " The Moon drawing is enlarged." : "";
+      scale.setAttribute("aria-label", `Angular scale at map center. ${value} ${unit}${value === 1 ? "" : "s"}. The Moon is about half a degree across.${diagram}`);
     }
     scaleBar.style.width = pixelsAcross(span) + "px";
-    // The Moon is roughly half a degree wide, shown to scale when its disc fits the overlay.
-    const moonWidth = pixelsAcross(1800);
-    moonDisc.hidden = moonWidth < 3 || moonWidth > Math.min(112, width * .25);
-    moonDisc.style.width = moonDisc.style.height = moonWidth + "px";
+    moonDisc.style.width = moonDisc.style.height = Math.max(minimumMoonWidth, Math.min(maximumMoonWidth, moonWidth)) + "px";
     scale.hidden = false;
   }
 
@@ -291,6 +303,7 @@
 
     canvas.addEventListener("pointerdown", event => {
       if (event.button !== 0 || pointers.size >= 2) return;
+      canvas.classList.add("is-pointer-focused");
       pointers.set(event.pointerId, pointInStage(event));
       canvas.setPointerCapture(event.pointerId);
       if (event.pointerType === "mouse") canvas.focus({ preventScroll: true });
@@ -343,7 +356,9 @@
       zoomAt(Math.exp(Math.max(-.48, Math.min(.48, delta * .0018))), pointInStage(event));
     }, { passive: false });
 
+    canvas.addEventListener("blur", () => canvas.classList.remove("is-pointer-focused"));
     canvas.addEventListener("keydown", event => {
+      canvas.classList.remove("is-pointer-focused");
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const step = Math.min(camera.width, camera.height) * .14;
       const x = camera.width / 2;
@@ -367,8 +382,9 @@
       camera = homeView();
       setSelection(null);
     });
-    byId("clear-selection").addEventListener("click", () => {
+    byId("clear-selection").addEventListener("click", event => {
       setSelection(null);
+      canvas.classList.toggle("is-pointer-focused", event.detail > 0);
       canvas.focus({ preventScroll: true });
     });
     toggleLines.addEventListener("click", () => {
