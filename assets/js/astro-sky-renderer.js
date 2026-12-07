@@ -11,6 +11,7 @@ window.astroSkyRenderer = (() => {
   const deepMagnitudeScale = 50;
   const deepMagnitudeBin = 10;
   const deepMagnitudeLimit = 11;
+  const starSprites = new Map();
   const moonRadius = .25 / toDegrees;
   const moonSampleCount = 128;
   const moonSamples = Array.from({ length: moonSampleCount }, (_, index) => {
@@ -115,7 +116,24 @@ window.astroSkyRenderer = (() => {
     return { directions, magnitudes, colors };
   }
 
-  function drawDeepStars(context, camera, cells, pixelRatio, { viewRadius, zoomStops, markZoom, alphaGain }) {
+  function starSprite(color) {
+    if (starSprites.has(color)) return starSprites.get(color);
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 64;
+    const ctx = sprite.getContext("2d");
+    const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    glow.addColorStop(0, color);
+    glow.addColorStop(.23, color + "f5");
+    glow.addColorStop(.5, color + "80");
+    glow.addColorStop(.75, color + "20");
+    glow.addColorStop(1, color + "00");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 64, 64);
+    starSprites.set(color, sprite);
+    return sprite;
+  }
+
+  function drawDeepStars(context, camera, cells, pixelRatio, { viewRadius, zoomStops, sizeGain, alphaGain }) {
     if (!cells?.length) return;
 
     const fullDepth = Math.min(deepMagnitudeLimit + .1, 8.05 + .95 * zoomStops);
@@ -134,7 +152,7 @@ window.astroSkyRenderer = (() => {
         direction[1] = directions[index * 3 + 1];
         direction[2] = directions[index * 3 + 2];
         const point = project(direction, camera);
-        if (!positionInView(point, camera, 1)) continue;
+        if (!positionInView(point, camera, sizeGain)) continue;
         const style = Math.floor(magnitude / deepMagnitudeBin) * deepColors.length + colors[index];
         const points = pointsByStyle[style] ??= [];
         points.push(point.x, point.y);
@@ -146,12 +164,20 @@ window.astroSkyRenderer = (() => {
       const magnitude = deepMagnitudeOrigin + (Math.floor(style / deepColors.length) + .5) * deepMagnitudeBin / deepMagnitudeScale;
       const fade = Math.min(1, Math.max(0, (fullDepth + fadeWidth - magnitude) / fadeWidth));
       if (!fade) continue;
-      context.fillStyle = deepColors[style % deepColors.length];
+      const color = deepColors[style % deepColors.length];
       context.globalAlpha = .38 * Math.pow(.80, magnitude - deepMagnitudeOrigin) * alphaGain * fade;
-      const backingSize = Math.max(1, (.96 - .055 * (magnitude - deepMagnitudeOrigin) + .076 * markZoom) * pixelRatio);
+      const backingSize = Math.max(1, (.96 - .055 * (magnitude - deepMagnitudeOrigin)) * sizeGain * pixelRatio);
       const centerOffset = Math.round(backingSize) % 2 / 2;
       const size = backingSize / pixelRatio;
-      // Keep a pixel-aligned core as marks grow, so faint stars stay crisp at each zoom level.
+      if (size >= 1.4) {
+        const sprite = starSprite(color);
+        for (let index = 0; index < points.length; index += 2) {
+          context.drawImage(sprite, points[index] - size, points[index + 1] - size, size * 2, size * 2);
+        }
+        continue;
+      }
+      // Keep the smallest marks aligned to backing pixels so they remain visible at wide angles.
+      context.fillStyle = color;
       for (let index = 0; index < points.length; index += 2) {
         const x = (Math.round(points[index] * pixelRatio - centerOffset) + centerOffset - backingSize / 2) / pixelRatio;
         const y = (Math.round(points[index + 1] * pixelRatio - centerOffset) + centerOffset - backingSize / 2) / pixelRatio;
@@ -186,8 +212,10 @@ window.astroSkyRenderer = (() => {
     const zoomStops = Math.log2(34 / (viewRadius * toDegrees));
     const markZoom = Math.min(5, Math.max(0, zoomStops));
     const alphaGain = 1 + .09 * markZoom;
-    const radiusGain = 1 + .062 * markZoom;
-    drawDeepStars(context, camera, catalog.deepStars, pixelRatio, { viewRadius, zoomStops, markZoom, alphaGain });
+    // Increase the apparent width with each halving of the field, including at the deepest zoom.
+    const sizeGain = 1 + .44 * Math.max(0, zoomStops);
+    const deepCullRadius = Math.atan((Math.hypot(width, height) / 2 + 2 * sizeGain) / focalLength);
+    drawDeepStars(context, camera, catalog.deepStars, pixelRatio, { viewRadius: deepCullRadius, zoomStops, sizeGain, alphaGain });
 
     const limit = fov > 62 && !catalog.deepStars?.length ? 5.25 : 6;
     const points = catalog.stars.map(star =>
@@ -227,20 +255,11 @@ window.astroSkyRenderer = (() => {
     for (const [index, star] of catalog.stars.entries()) {
       if (star.magnitude > limit) break;
       const point = points[index];
-      if (!positionInView(point, camera, 5)) continue;
+      if (!positionInView(point, camera, 4.9 * sizeGain)) continue;
       const brightness = Math.max(0, 6 - star.magnitude);
-      const radius = Math.min(2.45, .54 + .12 * Math.pow(brightness, 1.46)) * radiusGain;
-      context.fillStyle = star.color;
-      if (star.magnitude < 1.6) {
-        context.globalAlpha = .18 + .014 * markZoom;
-        context.beginPath();
-        context.arc(point.x, point.y, radius + 1.65, 0, 2 * Math.PI);
-        context.fill();
-      }
+      const diameter = 2 * Math.min(2.45, .54 + .12 * Math.pow(brightness, 1.46)) * sizeGain;
       context.globalAlpha = Math.min(1, (.46 + .145 * brightness) * alphaGain);
-      context.beginPath();
-      context.arc(point.x, point.y, radius, 0, 2 * Math.PI);
-      context.fill();
+      context.drawImage(starSprite(star.color), point.x - diameter, point.y - diameter, diameter * 2, diameter * 2);
     }
     context.globalAlpha = 1;
   }
