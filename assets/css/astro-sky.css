@@ -94,9 +94,6 @@ main { max-width: 1920px; margin-inline: auto; padding: 0 clamp(12px, 2vw, 28px)
 }
 .sky-scale-ruler { display: grid; justify-items: center; gap: .15rem; }
 .sky-scale-bar { height: .3rem; border: solid currentColor; border-width: 0 1px 1px; }
-.sky-moon-reference { display: grid; justify-items: end; gap: .25rem; white-space: nowrap; color: #c1c1c1; }
-.sky-moon-disc { border: 1px solid currentColor; border-radius: 50%; background: #bdbdbd21; }
-.sky-moon-note { color: var(--muted); }
 .sky-tooltip, .sky-message {
   position: absolute;
   z-index: 4;
@@ -129,7 +126,11 @@ main { max-width: 1920px; margin-inline: auto; padding: 0 clamp(12px, 2vw, 28px)
 .sky-selection img { width: 100%; max-height: 86px; aspect-ratio: 1; object-fit: cover; background: #050505; }
 .sky-selection h2 { margin: .18rem 0; font-size: 1rem; line-height: 1.25; }
 .sky-selection p { margin: 0; color: var(--muted); font-size: .8rem; }
-.sky-selection a { display: inline-flex; align-items: center; margin-top: .35rem; font-size: .86rem; }
+.sky-selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .45rem; }
+.sky-selection-actions a { font-size: .86rem; }
+.sky-selection .sky-text-button { border: 1px solid #777; }
+.sky-selection .sky-text-button:hover { border-color: var(--detail-accent); }
+.sky-selection #moon-status { margin-top: .4rem; line-height: 1.35; }
 #clear-selection { position: absolute; top: .25rem; right: .25rem; }
 
 .sky-controls {
@@ -222,7 +223,7 @@ main { max-width: 1920px; margin-inline: auto; padding: 0 clamp(12px, 2vw, 28px)
   .sky-direction { left: .55rem; }
   .sky-controls { left: .5rem; right: .5rem; bottom: .55rem; gap: .35rem; max-width: calc(100% - 1rem); }
   .sky-text-button { padding-inline: .5rem; }
-  .sky-selection { bottom: 4rem; left: .5rem; width: calc(100% - 1rem); }
+  .sky-selection { bottom: 4rem; left: .5rem; width: calc(100% - 1rem); grid-template-columns: 60px minmax(0, 1fr); }
 }
 @media (max-width: 330px) {
   .sky-selection { bottom: 6.6rem; }

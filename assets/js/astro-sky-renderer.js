@@ -1,11 +1,22 @@
 window.astroSkyRenderer = (() => {
   "use strict";
 
-  const { createPlateProjection, dot, project, skyDirection } = window.astroSkyProjection;
+  const { createCamera, createPlateProjection, dot, project, skyCoordinates, skyDirection } = window.astroSkyProjection;
 
   const toDegrees = 180 / Math.PI;
   const detailTextureLimit = 2048;
   const detailCacheLimit = 2;
+  const deepColors = ["#e5edff", "#b5d0ff", "#ffd2a5", "#edf0ef"];
+  const deepMagnitudeOrigin = 6;
+  const deepMagnitudeScale = 50;
+  const deepMagnitudeBin = 10;
+  const deepMagnitudeLimit = 11;
+  const moonRadius = .25 / toDegrees;
+  const moonSampleCount = 128;
+  const moonSamples = Array.from({ length: moonSampleCount }, (_, index) => {
+    const angle = index * 2 * Math.PI / moonSampleCount;
+    return [Math.sin(moonRadius) * Math.cos(angle), Math.sin(moonRadius) * Math.sin(angle)];
+  });
 
   function angleBetween(a, b) {
     return Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) * toDegrees;
@@ -14,6 +25,48 @@ window.astroSkyRenderer = (() => {
   function positionInView(point, camera, padding = 0) {
     return point && point.x >= -padding && point.x <= camera.width + padding
       && point.y >= -padding && point.y <= camera.height + padding;
+  }
+
+  function segmentInView(a, b, { width, height }, padding) {
+    let near = 0;
+    let far = 1;
+    for (const [start, delta, limit] of [[a.x, b.x - a.x, width], [a.y, b.y - a.y, height]]) {
+      if (delta === 0) {
+        if (start < -padding || start > limit + padding) return false;
+        continue;
+      }
+      const first = (-padding - start) / delta;
+      const last = (limit + padding - start) / delta;
+      near = Math.max(near, Math.min(first, last));
+      far = Math.min(far, Math.max(first, last));
+      if (near > far) return false;
+    }
+    return true;
+  }
+
+  function drawMoonOutline(context, camera, direction) {
+    if (!direction) return false;
+    const lineWidth = 1;
+    const viewRadius = Math.atan(Math.hypot(camera.width + lineWidth, camera.height + lineWidth) / (2 * camera.focalLength));
+    if (dot(camera.forward, direction) < Math.cos(viewRadius + moonRadius)) return false;
+
+    const { right, up } = createCamera({ ...skyCoordinates(direction), width: 2, height: 2, fov: 90 });
+    const center = direction.map(value => value * Math.cos(moonRadius));
+    // Each sample is a quarter degree from the target, even away from the center of the view.
+    const outline = moonSamples.map(([horizontal, vertical]) => project(center.map((value, index) => (
+      value + horizontal * right[index] + vertical * up[index]
+    )), camera));
+    if (!outline.some((point, index) => segmentInView(outline.at(index - 1), point, camera, lineWidth / 2))) return false;
+
+    context.save();
+    context.lineWidth = lineWidth;
+    context.strokeStyle = "rgba(232, 232, 232, .56)";
+    context.beginPath();
+    for (const point of outline) context.lineTo(point.x, point.y);
+    context.closePath();
+    context.stroke();
+    context.restore();
+    return true;
   }
 
   function prepareCatalog({ stars = [], constellations = [] }) {
@@ -35,6 +88,79 @@ window.astroSkyRenderer = (() => {
     };
   }
 
+  function prepareDeepCatalog({ cells = [] } = {}) {
+    return cells.map(([ra, dec, radius, records]) => ({
+      ra, dec, radius: radius / toDegrees, records, center: skyDirection(ra, dec), stars: null
+    }));
+  }
+
+  function decodeDeepCell(cell) {
+    const bytes = atob(cell.records);
+    const count = bytes.length / 7;
+    const directions = new Float32Array(count * 3);
+    const magnitudes = new Uint8Array(count);
+    const colors = new Uint8Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const offset = index * 7;
+      const raOffset = bytes.charCodeAt(offset) + 256 * bytes.charCodeAt(offset + 1) + 65536 * bytes.charCodeAt(offset + 2);
+      const decOffset = bytes.charCodeAt(offset + 3) + 256 * bytes.charCodeAt(offset + 4);
+      const ra = cell.ra + (raOffset - 8388608) / 10000;
+      const dec = cell.dec + (decOffset - 32768) / 10000;
+      directions.set(skyDirection(ra, dec), index * 3);
+      magnitudes[index] = bytes.charCodeAt(offset + 5);
+      const encodedColor = bytes.charCodeAt(offset + 6);
+      const color = encodedColor / 50 - .5;
+      colors[index] = encodedColor === 255 ? 0 : color < .35 ? 1 : color > .95 ? 2 : 3;
+    }
+    return { directions, magnitudes, colors };
+  }
+
+  function drawDeepStars(context, camera, cells, pixelRatio, { viewRadius, zoomStops, markZoom, alphaGain }) {
+    if (!cells?.length) return;
+
+    const fullDepth = Math.min(deepMagnitudeLimit + .1, 8.05 + .95 * zoomStops);
+    const fadeWidth = .4;
+    const cutoff = Math.round((Math.min(deepMagnitudeLimit, fullDepth + fadeWidth) - deepMagnitudeOrigin) * deepMagnitudeScale);
+    const direction = [0, 0, 0];
+    const pointsByStyle = [];
+
+    for (const cell of cells) {
+      if (dot(camera.forward, cell.center) < Math.cos(viewRadius + cell.radius)) continue;
+      const { directions, magnitudes, colors } = cell.stars ??= decodeDeepCell(cell);
+      for (let index = 0; index < magnitudes.length; index += 1) {
+        const magnitude = magnitudes[index];
+        if (magnitude > cutoff) break;
+        direction[0] = directions[index * 3];
+        direction[1] = directions[index * 3 + 1];
+        direction[2] = directions[index * 3 + 2];
+        const point = project(direction, camera);
+        if (!positionInView(point, camera, 1)) continue;
+        const style = Math.floor(magnitude / deepMagnitudeBin) * deepColors.length + colors[index];
+        const points = pointsByStyle[style] ??= [];
+        points.push(point.x, point.y);
+      }
+    }
+
+    for (const [style, points] of pointsByStyle.entries()) {
+      if (!points) continue;
+      const magnitude = deepMagnitudeOrigin + (Math.floor(style / deepColors.length) + .5) * deepMagnitudeBin / deepMagnitudeScale;
+      const fade = Math.min(1, Math.max(0, (fullDepth + fadeWidth - magnitude) / fadeWidth));
+      if (!fade) continue;
+      context.fillStyle = deepColors[style % deepColors.length];
+      context.globalAlpha = .38 * Math.pow(.80, magnitude - deepMagnitudeOrigin) * alphaGain * fade;
+      const backingSize = Math.max(1, (.96 - .055 * (magnitude - deepMagnitudeOrigin) + .076 * markZoom) * pixelRatio);
+      const centerOffset = Math.round(backingSize) % 2 / 2;
+      const size = backingSize / pixelRatio;
+      // Keep a pixel-aligned core as marks grow, so faint stars stay crisp at each zoom level.
+      for (let index = 0; index < points.length; index += 2) {
+        const x = (Math.round(points[index] * pixelRatio - centerOffset) + centerOffset - backingSize / 2) / pixelRatio;
+        const y = (Math.round(points[index + 1] * pixelRatio - centerOffset) + centerOffset - backingSize / 2) / pixelRatio;
+        context.fillRect(x, y, size, size);
+      }
+    }
+    context.globalAlpha = 1;
+  }
+
   function preparePlate(wcs) {
     const toSky = createPlateProjection(wcs);
     const { width, height } = wcs;
@@ -54,9 +180,16 @@ window.astroSkyRenderer = (() => {
     return { direction, radius, steps, mesh, perimeter, sample, sourceSize: Math.max(width, height) };
   }
 
-  function drawStars(context, camera, catalog, showLines) {
-    const { width, height, fov } = camera;
-    const limit = fov > 62 ? 5.25 : 6;
+  function drawStars(context, camera, catalog, showLines, pixelRatio) {
+    const { width, height, fov, focalLength } = camera;
+    const viewRadius = Math.atan(Math.hypot(width, height) / (2 * focalLength));
+    const zoomStops = Math.log2(34 / (viewRadius * toDegrees));
+    const markZoom = Math.min(5, Math.max(0, zoomStops));
+    const alphaGain = 1 + .09 * markZoom;
+    const radiusGain = 1 + .062 * markZoom;
+    drawDeepStars(context, camera, catalog.deepStars, pixelRatio, { viewRadius, zoomStops, markZoom, alphaGain });
+
+    const limit = fov > 62 && !catalog.deepStars?.length ? 5.25 : 6;
     const points = catalog.stars.map(star =>
       star.magnitude <= limit || showLines ? project(star.direction, camera) : null
     );
@@ -94,17 +227,17 @@ window.astroSkyRenderer = (() => {
     for (const [index, star] of catalog.stars.entries()) {
       if (star.magnitude > limit) break;
       const point = points[index];
-      if (!positionInView(point, camera, 3)) continue;
+      if (!positionInView(point, camera, 5)) continue;
       const brightness = Math.max(0, 6 - star.magnitude);
-      const radius = Math.min(2.45, 0.48 + 0.12 * Math.pow(brightness, 1.46));
+      const radius = Math.min(2.45, .54 + .12 * Math.pow(brightness, 1.46)) * radiusGain;
       context.fillStyle = star.color;
       if (star.magnitude < 1.6) {
-        context.globalAlpha = .18;
+        context.globalAlpha = .18 + .014 * markZoom;
         context.beginPath();
         context.arc(point.x, point.y, radius + 1.65, 0, 2 * Math.PI);
         context.fill();
       }
-      context.globalAlpha = Math.min(1, .35 + brightness * .15);
+      context.globalAlpha = Math.min(1, (.46 + .145 * brightness) * alphaGain);
       context.beginPath();
       context.arc(point.x, point.y, radius, 0, 2 * Math.PI);
       context.fill();
@@ -327,7 +460,7 @@ window.astroSkyRenderer = (() => {
       detailTimer = setTimeout(loadDetail, 180);
     }
 
-    function draw(camera, catalog, entries, { pixelRatio, showLines, showImages, highlighted, selected }) {
+    function draw(camera, catalog, entries, { pixelRatio, showLines, showImages, highlighted, selected, moonCenter }) {
       const { width, height } = camera;
       if (scratch.width !== canvas.width || scratch.height !== canvas.height) {
         scratch.width = canvas.width;
@@ -340,12 +473,12 @@ window.astroSkyRenderer = (() => {
       backdrop.addColorStop(1, "#060708");
       context.fillStyle = backdrop;
       context.fillRect(0, 0, width, height);
-      drawStars(context, camera, catalog, showLines);
+      drawStars(context, camera, catalog, showLines, pixelRatio);
 
       footprints = [];
       if (!showImages) {
         queueDetail();
-        return;
+        return drawMoonOutline(context, camera, moonCenter);
       }
       const diagonalScale = Math.hypot(width, height) / (2 * camera.focalLength);
       const diagonalFov = Math.atan(diagonalScale) * toDegrees;
@@ -418,6 +551,7 @@ window.astroSkyRenderer = (() => {
         }
       }
       context.globalAlpha = 1;
+      return drawMoonOutline(context, camera, moonCenter);
     }
 
     function hitTest(point, tolerance) {
@@ -442,5 +576,5 @@ window.astroSkyRenderer = (() => {
     return { draw, hitTest };
   }
 
-  return { createSkyRenderer, prepareCatalog, preparePlate };
+  return { createSkyRenderer, prepareCatalog, prepareDeepCatalog, preparePlate };
 })();

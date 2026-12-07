@@ -3,7 +3,7 @@
 
   const { imageData, thumbnailPath } = window.astroGallery ?? {};
   const { createCamera, panCamera, skyCoordinates, unproject } = window.astroSkyProjection ?? {};
-  const { createSkyRenderer, prepareCatalog, preparePlate } = window.astroSkyRenderer ?? {};
+  const { createSkyRenderer, prepareCatalog, prepareDeepCatalog, preparePlate } = window.astroSkyRenderer ?? {};
 
   const byId = id => document.getElementById(id);
   const canvas = byId("sky-canvas");
@@ -20,14 +20,12 @@
   const scale = byId("sky-scale");
   const scaleLabel = byId("sky-scale-label");
   const scaleBar = byId("sky-scale-bar");
-  const moonDisc = byId("sky-moon-disc");
-  const moonNote = byId("sky-moon-note");
+  const toggleMoon = byId("toggle-moon");
+  const moonStatus = byId("moon-status");
   const galleryHref = byId("gallery-nav-link")?.getAttribute("href") ?? "./astro.html";
 
   const minimumFov = 0.14;
   const defaultFov = 44;
-  const moonDiameter = 1800;
-  const moonRatioFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
   const scaleSteps = [45, 30, 20, 15, 10, 5, 3, 2, 1];
   const scaleSpans = [3600, 60, 1].flatMap(unit => scaleSteps.map(step => step * unit));
   const home = { ra: 72, dec: 8, roll: 0 };
@@ -35,6 +33,7 @@
   let pixelRatio = 1;
   let showLines = false;
   let showImages = true;
+  let showMoon = false;
   let selected = null;
   let highlighted = null;
   let catalog;
@@ -79,35 +78,22 @@
       : span >= 60 ? [60, "′", "arcminute"] : [1, "″", "arcsecond"];
     const value = span / factor;
     const label = value + symbol;
-    const pixelsAcross = angle => 2 * focalLength * Math.tan(angle * radiansPerArcsecond / 2);
-    const moonWidth = pixelsAcross(moonDiameter);
-    const minimumMoonWidth = 6;
-    const maximumMoonWidth = Math.min(64, width * .22);
-    const smaller = moonWidth > maximumMoonWidth;
-    const larger = moonWidth < minimumMoonWidth;
-    const comparison = smaller ? moonRatioFormat.format(moonDiameter / span) : "";
-    const note = smaller ? `Shown smaller · ${comparison}× ruler` : larger ? "Shown larger" : "";
-    if (scaleLabel.textContent !== label || (moonNote && moonNote.textContent !== note)) {
+    if (scaleLabel.textContent !== label) {
       scaleLabel.textContent = label;
-      if (moonNote) {
-        moonNote.textContent = note;
-        moonNote.hidden = !note;
-      }
-      const rulerLengths = span === moonDiameter ? "one ruler length" : `${comparison} ruler lengths`;
-      const diagram = smaller ? ` The drawing is reduced. The Moon spans about ${rulerLengths}.`
-        : larger ? " The Moon drawing is enlarged." : "";
-      scale.setAttribute("aria-label", `Angular scale at map center. ${value} ${unit}${value === 1 ? "" : "s"}. The Moon is about half a degree across.${diagram}`);
+      scale.setAttribute("aria-label", "Angular scale at map center. " + value + " " + unit + (value === 1 ? "." : "s."));
     }
-    scaleBar.style.width = pixelsAcross(span) + "px";
-    moonDisc.hidden = false;
-    moonDisc.style.width = moonDisc.style.height = Math.max(minimumMoonWidth, Math.min(maximumMoonWidth, moonWidth)) + "px";
+    scaleBar.style.width = 2 * focalLength * Math.tan(span * radiansPerArcsecond / 2) + "px";
     scale.hidden = false;
   }
 
   function draw() {
     frame = 0;
     if (!camera || !renderer) return;
-    renderer.draw(camera, catalog, entries, { pixelRatio, showLines, showImages, highlighted: highlighted?.id, selected: selected?.id });
+    const moonCenter = showMoon ? selected?.direction : null;
+    const moonVisible = renderer.draw(camera, catalog, entries, {
+      pixelRatio, showLines, showImages, moonCenter, highlighted: highlighted?.id, selected: selected?.id
+    });
+    if (moonStatus) moonStatus.hidden = !moonCenter || moonVisible;
 
     const raMinutes = Math.round(camera.ra * 4) % 1440;
     const hours = String(Math.floor(raMinutes / 60)).padStart(2, "0");
@@ -400,6 +386,11 @@
       setPhotoLayer(!showImages);
       if (!showImages) setSelection(null);
     });
+    toggleMoon?.addEventListener("click", () => {
+      showMoon = !showMoon;
+      toggleMoon.setAttribute("aria-pressed", String(showMoon));
+      requestRender();
+    });
     window.addEventListener("hashchange", followHash);
     canvas.addEventListener("contextlost", () => setMessage("The sky map graphics were interrupted."));
     canvas.addEventListener("contextrestored", () => {
@@ -425,6 +416,20 @@
     credits.append(" (", link(attribution[0].license, attribution[0].licenseUrl), ")");
   }
 
+  function loadDeepStars() {
+    const source = byId("atlas")?.dataset.deepStars;
+    if (!source || !prepareDeepCatalog) return;
+    const script = document.createElement("script");
+    script.src = source;
+    script.fetchPriority = "low";
+    script.onload = () => {
+      if (!window.astroSkyDeepStars) return;
+      catalog.deepStars = prepareDeepCatalog(window.astroSkyDeepStars);
+      requestRender();
+    };
+    document.head.append(script);
+  }
+
   function initialize() {
     if (!imageData || !createCamera || !createSkyRenderer) {
       setMessage("Some atlas files could not load. The map needs the assets folder beside this page.");
@@ -432,7 +437,7 @@
     }
 
     const starData = window.astroSkyStars;
-    const { plates } = window.astroSkyPlates ?? { plates: {} };
+    const { plates = {} } = window.astroSkyPlates ?? {};
     catalog = prepareCatalog(starData ?? {});
     entries = imageData.filter(image => image.category !== "Solar System").map(image => {
       const plate = plates[image.id] ? preparePlate(plates[image.id]) : null;
@@ -465,6 +470,7 @@
       resize();
       new ResizeObserver(resize).observe(stage);
       followHash();
+      loadDeepStars();
     }
   }
 
