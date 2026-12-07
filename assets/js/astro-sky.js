@@ -211,6 +211,9 @@
     selected = entry;
     if (old) indexResults.querySelector(`button[data-id="${old.id}"]`)?.setAttribute("aria-pressed", "false");
     selection.hidden = !entry;
+    toggleMoon.disabled = !entry;
+    toggleMoon.setAttribute("aria-pressed", String(Boolean(entry && showMoon)));
+    toggleMoon.title = entry ? "Compare with the Moon, about 0.5° across" : "Select a photograph to compare it with the Moon";
     if (entry) {
       indexResults.querySelector(`button[data-id="${entry.id}"]`)?.setAttribute("aria-pressed", "true");
       byId("selection-image").src = entry.thumbnail;

@@ -7,21 +7,21 @@
   <title>Night Sky Atlas | Amir Shapour Mohammadi</title>
   <link rel="icon" type="image/svg+xml" href="./images/favicon-astro.svg">
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/astro-sky.css?v=20261206-1">
+  <link rel="stylesheet" href="./assets/css/astro-sky.css?v=20261206-3">
   <!-- Classic deferred scripts support local files. Versioned URLs refresh published assets. -->
   <script defer src="./assets/js/astro-images.js?v=20261206-1"></script>
   <script defer src="./assets/data/astro-sky-stars.js?v=20261206-1"></script>
   <script defer src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script defer src="./assets/js/astro-sky-projection.js?v=20261206-1"></script>
   <script defer src="./assets/js/astro-sky-renderer.js?v=20261206-2"></script>
-  <script defer src="./assets/js/astro-sky.js?v=20261206-1"></script>
+  <script defer src="./assets/js/astro-sky.js?v=20261206-3"></script>
 </head>
 <body>
   <header class="site-header">
     <span class="site-title">Amir Shapour Mohammadi</span>
     <nav aria-label="Astrophotography navigation">
-      <a id="gallery-nav-link" class="home-link" href="./astro.html?v=20261206-2">Gallery</a>
-      <a class="home-link" href="./astro-sky.html?v=20261206-2" aria-current="page">Sky Atlas</a>
+      <a id="gallery-nav-link" class="home-link" href="./astro.html?v=20261206-3">Gallery</a>
+      <a class="home-link" href="./astro-sky.html?v=20261206-3" aria-current="page">Sky Atlas</a>
       <a class="home-link" href="https://amirshapourmohammadi.com/">Home</a>
     </nav>
   </header>
@@ -50,28 +50,28 @@
           <strong></strong><span></span>
         </div>
         <div id="sky-message" class="sky-message" role="status">Loading the sky atlas…</div>
-        <article id="sky-selection" class="sky-selection" aria-labelledby="selection-title" hidden>
-          <img id="selection-image" alt="">
-          <div>
-            <p id="selection-category"></p>
-            <h2 id="selection-title"></h2>
-            <div class="sky-selection-actions">
-              <button id="toggle-moon" class="sky-text-button" type="button" aria-pressed="false" aria-controls="sky-canvas" title="Compare with the Moon, about 0.5° across">Moon scale</button>
+        <div class="sky-tools">
+          <article id="sky-selection" class="sky-selection" aria-labelledby="selection-title" hidden>
+            <img id="selection-image" alt="">
+            <div>
+              <p id="selection-category"></p>
+              <h2 id="selection-title"></h2>
               <a id="selection-link" href="./astro.html">View in gallery</a>
+              <p id="moon-status" role="status" hidden>The Moon’s outline is outside this view.</p>
             </div>
-            <p id="moon-status" role="status" hidden>The Moon’s outline is outside this view.</p>
-          </div>
-          <button id="clear-selection" class="sky-icon" type="button" aria-label="Close photograph details">×</button>
-        </article>
-        <div class="sky-controls" aria-label="Sky map controls">
-          <div class="sky-button-group">
-            <button id="zoom-in" class="sky-icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-            <button id="zoom-out" class="sky-icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-            <button id="reset-view" class="sky-text-button" type="button">Reset</button>
-          </div>
-          <div class="sky-button-group">
-            <button id="toggle-lines" class="sky-text-button" type="button" aria-pressed="false">Constellations</button>
-            <button id="toggle-images" class="sky-text-button" type="button" aria-pressed="true">Photos</button>
+            <button id="clear-selection" class="sky-icon" type="button" aria-label="Close photograph details">×</button>
+          </article>
+          <div class="sky-controls" role="group" aria-label="Sky map controls">
+            <div class="sky-button-group">
+              <button id="zoom-in" class="sky-icon" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+              <button id="zoom-out" class="sky-icon" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+              <button id="reset-view" class="sky-text-button" type="button">Reset</button>
+            </div>
+            <div class="sky-button-group">
+              <button id="toggle-lines" class="sky-text-button" type="button" aria-pressed="false">Constellations</button>
+              <button id="toggle-images" class="sky-text-button" type="button" aria-pressed="true">Photos</button>
+              <button id="toggle-moon" class="sky-text-button" type="button" aria-pressed="false" aria-controls="sky-canvas" title="Select a photograph to compare it with the Moon" disabled>Moon scale</button>
+            </div>
           </div>
         </div>
       </div>
