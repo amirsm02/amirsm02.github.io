@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A personal microscopy collection by Amir Shapour Mohammadi. Photos, videos, and field notes on plant cells and microorganisms.">
+  <title>Microscopy | Amir Shapour Mohammadi</title>
+  <link rel="canonical" href="https://amirshapourmohammadi.com/micro">
+  <link rel="icon" type="image/svg+xml" href="/microscopy/worm.svg">
+  <link rel="stylesheet" href="/assets/css/astro-theme.css">
+  <link rel="stylesheet" href="/assets/css/photo-gallery.css">
+  <link rel="stylesheet" href="/microscopy/gallery.css?v=2">
+  <script src="/microscopy/gallery.js?v=2" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <h1 class="site-title">Amir Shapour Mohammadi</h1>
+    <nav aria-label="Site navigation">
+      <a class="home-link" href="/micro" aria-current="page">Microscopy</a>
+      <a class="home-link" href="/astro.html">Astrophotography</a>
+      <a class="home-link" href="/">Home</a>
+    </nav>
+  </header>
+
+  <section class="controls" aria-label="Gallery controls">
+    <details class="category-picker" open>
+      <summary>Categories · View All</summary>
+      <div id="filters" class="filter-row"></div>
+    </details>
+    <div class="utility-row">
+      <input id="search" class="search" type="search" placeholder="Search observations..." aria-label="Search observations" autocomplete="off">
+      <p id="galleryCount" class="gallery-count" role="status"></p>
+      <div class="sort-controls" role="group" aria-label="Sort observations">
+        <span>Sort by:</span>
+        <button class="sort-button active" type="button" data-sort="newest" aria-pressed="true">Newest</button>
+        <button class="sort-button" type="button" data-sort="oldest" aria-pressed="false">Oldest</button>
+      </div>
+    </div>
+  </section>
+
+  <main aria-label="Microscopy observations">
+    <div id="collection" class="gallery"></div>
+    <p id="status" class="empty-state">Loading observations…</p>
+    <noscript>Enable JavaScript to browse the collection.</noscript>
+  </main>
+
+  <dialog id="viewer" class="lightbox" aria-labelledby="specimen">
+    <article class="lightbox-dialog">
+      <form method="dialog"><button class="close-button" aria-label="Close observation">×</button></form>
+      <div id="media" class="image-panel"></div>
+      <div class="lightbox-copy">
+        <h2 id="specimen"></h2>
+        <dl id="facts" class="image-facts"></dl>
+        <p id="notes" class="description"></p>
+      </div>
+    </article>
+  </dialog>
+</body>
+</html>
