@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261225-1">
 </head>
 
 <body>
@@ -62,6 +62,11 @@
           <button id="nextImage" type="button" aria-label="Next image">→</button>
           <button id="zoomImage" type="button" aria-pressed="false">Zoom in</button>
           <a id="originalImage" target="_blank" rel="noopener">Original ↗</a>
+          <div id="colorOptions" class="color-options" role="group" aria-label="Moon color" hidden>
+            <button type="button" aria-pressed="true" data-color="natural">Natural color</button>
+            <button type="button" aria-pressed="false" data-color="enhanced">Enhanced color</button>
+          </div>
+          <span id="colorStatus" class="color-status" role="status"></span>
         </nav>
         <div id="imageViewport" class="lightbox-image-wrap">
           <img id="lightboxImage" class="lightbox-image" alt="" draggable="false">
@@ -88,7 +93,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261206-1"></script>
+  <script src="./assets/js/astro-images.js?v=20261225-1"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -253,15 +258,62 @@
       zoomButton.setAttribute("aria-pressed", "true");
     }
 
-    function showImage(item) {
+    const colorOptions = document.getElementById("colorOptions");
+    const colorStatus = document.getElementById("colorStatus");
+    let pendingColor = null;
+
+    function displayColor(item, enhanced) {
+      pendingColor = null;
+      colorStatus.textContent = "";
+      colorOptions.hidden = !item.enhancedSrc;
+      const mode = enhanced ? "enhanced" : "natural";
+      for (const button of colorOptions.querySelectorAll("button")) {
+        button.setAttribute("aria-pressed", String(button.dataset.color === mode));
+      }
+      const src = enhanced ? item.enhancedSrc : item.src;
+      lightboxImage.src = src;
+      lightboxImage.alt = item.enhancedSrc ? item.title + " in " + mode + " color" : item.title;
+      document.getElementById("originalImage").href = src;
+    }
+
+    colorOptions.addEventListener("click", async event => {
+      const button = event.target.closest("button");
+      if (!button || !currentItem?.enhancedSrc) return;
+      const item = currentItem;
+      const enhanced = button.dataset.color === "enhanced";
+      if (button.getAttribute("aria-pressed") === "true") {
+        pendingColor = null;
+        colorStatus.textContent = "";
+        return;
+      }
+      // Decode the full-size alternative before swapping, keeping the same zoom and scroll.
+      const next = new Image();
+      pendingColor = next;
+      colorStatus.textContent = "Loading…";
+      next.src = enhanced ? item.enhancedSrc : item.src;
+      try {
+        await next.decode();
+      } catch {
+        if (pendingColor === next) {
+          pendingColor = null;
+          colorStatus.textContent = "Couldn’t load this color. Try again.";
+        }
+        return;
+      }
+      if (pendingColor !== next || item !== currentItem) return;
+      displayColor(item, enhanced);
+      history.replaceState(history.state, "", "#" + item.id + (enhanced ? "-enhanced" : ""));
+      document.getElementById("shareLink").hidden = true;
+      document.getElementById("shareStatus").textContent = "";
+    });
+
+    function showImage(item, enhanced = false) {
       const opening = !lightbox.open;
       currentItem = item;
       if (!viewerItems.some(image => image.id === item.id)) viewerItems = [...imageData].sort((a,b) => featuredRank(a) - featuredRank(b));
       resetZoom();
       zoomButton.disabled = true;
-      lightboxImage.src = item.src;
-      lightboxImage.alt = item.title;
-      document.getElementById("originalImage").href = item.src;
+      displayColor(item, enhanced);
       viewInSkyAtlas.hidden = !Object.hasOwn(skyPlates, item.id);
       if (viewInSkyAtlas.hidden) viewInSkyAtlas.removeAttribute("href");
       else viewInSkyAtlas.href = atlasHref + "#" + item.id;
@@ -311,6 +363,7 @@
 
     function dismissViewer() {
       if (!lightbox.open) return;
+      pendingColor = null;
       lightbox.close();
       resetZoom();
       lightboxImage.removeAttribute("src");
@@ -332,6 +385,7 @@
     function followHash() {
       let id;
       try { id = decodeURIComponent(location.hash.slice(1)); } catch { dismissViewer(); return; }
+      if (id === "moon-enhanced") return showImage(byId.get("moon"), true);
       const item = byId.get(aliases[id] || id);
       if (item) showImage(item);
       else dismissViewer();
@@ -411,7 +465,7 @@
     document.getElementById("shareImage").addEventListener("click", async () => {
       const sharedItem = currentItem;
       const url = new URL(location.href);
-      url.hash = sharedItem.id;
+      url.hash = location.hash === "#moon-enhanced" ? "moon-enhanced" : sharedItem.id;
       url.search = "";
       try {
         await navigator.clipboard.writeText(url.href);

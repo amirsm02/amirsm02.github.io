@@ -4,18 +4,18 @@ window.astroGallery = (() => {
   const imageData = [
     {
       id: "moon",
-      description: "Sunlight along the lunar terminator brings craters and mountain ridges into relief.",
-      title: "Moon: First Quarter",
+      description: "Bright rays fan out from Tycho across the southern highlands. Switch to enhanced color to see subtle differences in the lunar plains.",
+      title: "Moon",
       category: "Solar System",
-      src: "./astro/Moon - First Quarter.jpg",
-      details: `Date: 03/21/2025
-Gain: 101
-Offset: 50
-Subs: 60s (253 frames)
-Scope: 150mm Newtonian
-Filter: SVBony UV/IR Cut
-Distance: 1.3 ls`,
-      date: "2025-03-21",
+      src: "./astro/moon-2026-natural.jpg",
+      enhancedSrc: "./astro/moon-2026-enhanced.jpg",
+      details: `Date: 12/25/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Mosaic: 4 panels, 14 frames per panel
+Exposure: 42 × 8.2 ms and 14 × 12.67 ms
+Processing: Both views use the same 56 frames. Enhanced color amplifies the color differences in the natural mosaic.`,
+      date: "2026-12-25",
       rank: 1
     },
 

@@ -360,3 +360,32 @@ button, .viewer-toolbar a { min-height: 44px; }
 @media (hover: none) {
   .card-overlay { opacity: 1; transform: none; background: linear-gradient(transparent, rgba(0,0,0,.86)); }
 }
+
+.color-options:not([hidden]) {
+  display: inline-flex;
+  border-radius: 6px;
+  background: #111;
+}
+.color-options button { color: #ccc; border-radius: 6px 0 0 6px; }
+.color-options button + button { border-radius: 0 6px 6px 0; }
+.color-options button[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--detail-accent);
+  color: white;
+}
+.color-options button:hover { color: white; border-color: white; }
+.color-options button:focus-visible { outline: 2px solid white; outline-offset: 2px; z-index: 1; }
+.color-status:empty { display: none; }
+.color-status { font-size: .82rem; color: var(--detail-accent); }
+@media (max-width: 800px) {
+  .color-options { flex: 1 0 calc(100% + 44px); margin-right: -44px; }
+  .color-options button { flex: 1; padding-inline: 4px; }
+}
+@media (max-width: 395px) {
+  .image-panel .viewer-toolbar { gap: 4px; }
+  .image-panel .viewer-toolbar > :is(button, a) { padding-inline: 6px; }
+  .image-panel .image-position { font-size: .74rem; }
+}
+@media (max-width: 355px) {
+  .image-panel .image-position { display: none; }
+}
