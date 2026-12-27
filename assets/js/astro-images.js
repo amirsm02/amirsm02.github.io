@@ -9,9 +9,9 @@ window.astroGallery = (() => {
       description: "Bright rays fan out from Tycho across the southern highlands. Switch to the mineral view to see the blue and copper hues of the lunar plains.",
       title: "Moon",
       category: "Solar System",
-      src: "./astro/moon-2026-natural.jpg?v=20261226",
+      src: "./astro/moon-2026-natural.jpg?v=20261226-4",
       framing: {x: .5, y: .5, span: .935},
-      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226",
+      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-4",
       details: `Date: 12/25/2026
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
@@ -19,7 +19,7 @@ Mosaic: 4 panels, sharpest 5% per region
 Frames per region: 30 in A, B and C, 21 in D
 Exposure: 8.2 ms in A, C and D, 12.67 ms in B
 Gain: 100
-Processing: The mineral view amplifies color differences in the same sharpened mosaic while preserving brightness.`,
+Processing: Both views use the same sharpened mosaic. The mineral view amplifies subtle color differences across the lunar surface.`,
       date: "2026-12-25",
       rank: 1
     },
@@ -29,7 +29,7 @@ Processing: The mineral view amplifies color differences in the same sharpened m
       description: "Cloud bands trace the atmosphere of the largest planet in our Solar System.",
       title: "Jupiter",
       category: "Solar System",
-      src: "./astro/jupiter-2026-12-26.jpg",
+      src: "./astro/jupiter-2026-12-26.jpg?v=20261226-4",
       framing: {x: .502, y: .505, span: .661},
       date: "2026-12-26",
       rank: 2,
@@ -58,7 +58,7 @@ Distance: 39 lm`,
       description: "Saturn’s rings cross the disk at a shallow angle, with a narrow gap visible on either side of the planet.",
       title: "Saturn",
       category: "Solar System",
-      src: "./astro/saturn-2026-12-25.jpg",
+      src: "./astro/saturn-2026-12-25.jpg?v=20261226-4",
       framing: {x: .501, y: .509, span: .569},
       date: "2026-12-25",
       rank: 2.5,
