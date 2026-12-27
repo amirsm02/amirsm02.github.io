@@ -11,7 +11,7 @@ window.astroGallery = (() => {
       category: "Solar System",
       src: "./astro/moon-2026-natural.jpg?v=20261226-4",
       framing: {x: .5, y: .5, span: .935},
-      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-4",
+      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-5",
       details: `Date: 12/25/2026
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
