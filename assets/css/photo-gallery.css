@@ -275,6 +275,42 @@ button, .viewer-toolbar a { min-height: 44px; }
 .gallery-count { margin: 0 0 0 auto; color: var(--muted); font-size: .8rem; }
 .gallery-card { border: 0; padding: 0; text-align: left; color: inherit; }
 .gallery-card img { min-height: 0; }
+.gallery-card .solar-frame {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.solar-frame:not(.zoomed) {
+  container-type: size;
+  overflow: clip;
+  background: #000;
+}
+/* A common diameter in the fitted view. Fade only the surrounding sky.
+   Zoom uses the unmasked source at its full aspect ratio. */
+.solar-frame:not(.zoomed) > img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: calc(-1 * var(--subject-x)) calc(-1 * var(--subject-y));
+  width: calc(76cqmin / var(--subject-span));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  mask-image: radial-gradient(circle at var(--subject-x) var(--subject-y), #000 38.7cqmin, transparent 40.5cqmin);
+}
+/* Keep the caption in the black margin, clear of the limb and rings. */
+.gallery-card .solar-frame + .card-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 12%;
+  min-height: 0;
+  padding: 0 12px;
+  backdrop-filter: none;
+  background: transparent;
+}
+.solar-frame + .card-overlay .card-category { margin-top: 0; }
 .card-title { overflow-wrap: anywhere; }
 .lightbox {
   width: 100%; max-width: none; height: 100dvh; max-height: none;

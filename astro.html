@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261226-2">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261226-3">
 </head>
 
 <body>
@@ -97,7 +97,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261226-2"></script>
+  <script src="./assets/js/astro-images.js?v=20261226-3"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -174,13 +174,22 @@
     mobile.addEventListener("change", syncPicker);
     syncPicker();
 
+    function applyFraming(frame, framing) {
+      frame.classList.toggle("solar-frame", !!framing);
+      if (!framing) return;
+      frame.style.setProperty("--subject-x", framing.x * 100 + "%");
+      frame.style.setProperty("--subject-y", framing.y * 100 + "%");
+      frame.style.setProperty("--subject-span", framing.span);
+    }
+
     function resizeCard(card) {
       const image = card.querySelector("img");
-      if (!image.complete || !image.naturalWidth) return;
+      const frame = card.querySelector(".solar-frame");
+      if (!frame && (!image.complete || !image.naturalWidth)) return;
       const style = getComputedStyle(gallery);
       const row = parseFloat(style.gridAutoRows);
       const gap = parseFloat(style.rowGap);
-      card.style.gridRowEnd = "span " + Math.ceil((image.getBoundingClientRect().height + gap) / (row + gap));
+      card.style.gridRowEnd = "span " + Math.ceil(((frame || image).getBoundingClientRect().height + gap) / (row + gap));
     }
 
     function renderGallery() {
@@ -211,7 +220,15 @@
         category.style.display = "block";
         category.textContent = item.category;
         overlay.append(title, category);
-        card.append(image, overlay);
+        if (item.framing) {
+          const frame = document.createElement("span");
+          applyFraming(frame, item.framing);
+          frame.append(image);
+          card.append(frame);
+        } else {
+          card.append(image);
+        }
+        card.append(overlay);
         card.addEventListener("click", () => {
           lastFocusedCard = card;
           viewerItems = visibleItems();
@@ -254,10 +271,12 @@
     function toggleZoom() {
       if (!lightboxImage.complete || !lightboxImage.naturalWidth) return;
       if (zoomed) { resetZoom(); return; }
+      const fitWidth = lightboxImage.clientWidth;
       zoomed = true;
       viewport.classList.add("zoomed");
-      lightboxImage.style.width = Math.max(lightboxImage.naturalWidth, viewport.clientWidth * 2) + "px";
-      viewport.scrollTo((lightboxImage.clientWidth - viewport.clientWidth) / 2, (lightboxImage.clientHeight - viewport.clientHeight) / 2);
+      lightboxImage.style.width = Math.max(lightboxImage.naturalWidth, viewport.clientWidth * 2, fitWidth * 2) + "px";
+      const {x, y} = viewerFraming || {x: .5, y: .5};
+      viewport.scrollTo(lightboxImage.clientWidth * x - viewport.clientWidth / 2, lightboxImage.clientHeight * y - viewport.clientHeight / 2);
       zoomButton.textContent = "Fit image";
       zoomButton.setAttribute("aria-pressed", "true");
     }
@@ -265,6 +284,7 @@
     const colorOptions = document.getElementById("colorOptions");
     const colorStatus = document.getElementById("colorStatus");
     let pendingColor = null;
+    let viewerFraming;
 
     function displayColor(item, enhanced) {
       pendingColor = null;
@@ -275,6 +295,8 @@
         button.setAttribute("aria-pressed", String(button.dataset.color === mode));
       }
       const src = enhanced ? item.enhancedSrc : item.src;
+      viewerFraming = item.framing;
+      applyFraming(viewport, viewerFraming);
       lightboxImage.src = src;
       lightboxImage.alt = item.enhancedSrc ? item.title + (enhanced ? " in enhanced mineral color" : " in natural color") : item.title;
       document.getElementById("originalImage").href = src;

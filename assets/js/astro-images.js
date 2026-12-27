@@ -1,6 +1,8 @@
 window.astroGallery = (() => {
   "use strict";
 
+  // Center coordinates are fractions of the image. Span is the apparent
+  // diameter as a fraction of image width, including Saturn's tilted rings.
   const imageData = [
     {
       id: "moon",
@@ -8,6 +10,7 @@ window.astroGallery = (() => {
       title: "Moon",
       category: "Solar System",
       src: "./astro/moon-2026-natural.jpg?v=20261226",
+      framing: {x: .5, y: .5, span: .935},
       enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226",
       details: `Date: 12/25/2026
 Scope: Celestron C8
@@ -27,6 +30,7 @@ Processing: The mineral view amplifies color differences in the same sharpened m
       title: "Jupiter",
       category: "Solar System",
       src: "./astro/jupiter-2026-12-26.jpg",
+      framing: {x: .502, y: .505, span: .661},
       date: "2026-12-26",
       rank: 2,
       details: `Date: 12/26/2026
@@ -36,6 +40,7 @@ Gain: 220
 Subs: 350 × 10 ms`,
       previous: [{
         src: "./astro/Jupiter.jpg",
+        framing: {x: .495, y: .506, span: .346},
         date: "2025-11-10",
         details: `Date: 11/10/2025
 Gain: 101
@@ -54,6 +59,7 @@ Distance: 39 lm`,
       title: "Saturn",
       category: "Solar System",
       src: "./astro/saturn-2026-12-25.jpg",
+      framing: {x: .501, y: .509, span: .569},
       date: "2026-12-25",
       rank: 2.5,
       details: `Date: 12/25/2026
@@ -69,6 +75,7 @@ Subs: 200 × 10 ms`
       title: "Sun",
       category: "Solar System",
       src: "./astro/Sun.jpg",
+      framing: {x: .505, y: .492, span: .719},
       details: `Date: 04/18/2025
 Gain: 101
 Offset: 50
