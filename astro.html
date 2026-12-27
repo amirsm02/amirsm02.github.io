@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261225-1">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261226-2">
 </head>
 
 <body>
@@ -64,8 +64,12 @@
           <a id="originalImage" target="_blank" rel="noopener">Original ↗</a>
           <div id="colorOptions" class="color-options" role="group" aria-label="Moon color" hidden>
             <button type="button" aria-pressed="true" data-color="natural">Natural color</button>
-            <button type="button" aria-pressed="false" data-color="enhanced">Enhanced color</button>
+            <button type="button" aria-pressed="false" data-color="enhanced">Mineral Moon</button>
           </div>
+          <label id="dateOptions" class="date-options" hidden>
+            Capture date
+            <select id="captureDate"></select>
+          </label>
           <span id="colorStatus" class="color-status" role="status"></span>
         </nav>
         <div id="imageViewport" class="lightbox-image-wrap">
@@ -93,7 +97,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261225-1"></script>
+  <script src="./assets/js/astro-images.js?v=20261226-2"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -139,7 +143,7 @@
       const query = search.value.trim().toLowerCase().replace(/\s+/g, "");
       return imageData
         .filter(item => activeCategory === "View All" || item.category === activeCategory)
-        .filter(item => [item.title, item.objects, item.description, item.category, item.details].join(" ").toLowerCase().replace(/\s+/g, "").includes(query))
+        .filter(item => [item.title, item.objects, item.description, item.category, item.details, ...(item.previous || []).map(shot => shot.details)].join(" ").toLowerCase().replace(/\s+/g, "").includes(query))
         .sort((a, b) => activeSort === "date"
           ? (b.date || "").localeCompare(a.date || "") || featuredRank(a) - featuredRank(b)
           : featuredRank(a) - featuredRank(b));
@@ -272,7 +276,7 @@
       }
       const src = enhanced ? item.enhancedSrc : item.src;
       lightboxImage.src = src;
-      lightboxImage.alt = item.enhancedSrc ? item.title + " in " + mode + " color" : item.title;
+      lightboxImage.alt = item.enhancedSrc ? item.title + (enhanced ? " in enhanced mineral color" : " in natural color") : item.title;
       document.getElementById("originalImage").href = src;
     }
 
@@ -307,23 +311,50 @@
       document.getElementById("shareStatus").textContent = "";
     });
 
-    function showImage(item, enhanced = false) {
+    const dateOptions = document.getElementById("dateOptions");
+    const captureDate = document.getElementById("captureDate");
+    const dates = new Map();
+    for (const item of imageData) {
+      for (const shot of item.previous || []) dates.set(item.id + "-" + shot.date, {item, shot});
+    }
+    const formatDate = new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC", month: "short", day: "numeric", year: "numeric"
+    });
+    let currentLink;
+    captureDate.addEventListener("change", () => {
+      history.replaceState(history.state, "", "#" + captureDate.value);
+      followHash();
+    });
+
+    function showImage(item, enhanced = false, shot = item) {
       const opening = !lightbox.open;
       currentItem = item;
+      currentLink = shot === item ? item.id : item.id + "-" + shot.date;
+      dateOptions.hidden = !item.previous?.length;
+      if (!dateOptions.hidden) {
+        if (captureDate.dataset.item !== item.id) {
+          captureDate.dataset.item = item.id;
+          captureDate.replaceChildren(...[item, ...item.previous].map(capture =>
+            new Option(formatDate.format(new Date(capture.date)), capture === item ? item.id : item.id + "-" + capture.date)
+          ));
+        }
+        captureDate.value = currentLink;
+      }
       if (!viewerItems.some(image => image.id === item.id)) viewerItems = [...imageData].sort((a,b) => featuredRank(a) - featuredRank(b));
       resetZoom();
       zoomButton.disabled = true;
-      displayColor(item, enhanced);
+      displayColor(shot === item ? item : {...item, ...shot}, enhanced);
+      if (item.previous) lightboxImage.alt = item.title + ", " + formatDate.format(new Date(shot.date));
       viewInSkyAtlas.hidden = !Object.hasOwn(skyPlates, item.id);
       if (viewInSkyAtlas.hidden) viewInSkyAtlas.removeAttribute("href");
       else viewInSkyAtlas.href = atlasHref + "#" + item.id;
       document.getElementById("lightboxTitle").textContent = item.title;
       document.getElementById("lightboxCategory").textContent = item.category;
       document.getElementById("imageDescription").textContent = item.description;
-      document.getElementById("lightboxDetails").textContent = item.details;
+      document.getElementById("lightboxDetails").textContent = shot.details;
       document.getElementById("captureDetails").open = false;
       const summary = document.getElementById("exposureSummary");
-      const exposure = exposureInfo(item.details);
+      const exposure = exposureInfo(shot.details);
       summary.replaceChildren();
       if (exposure) {
         summary.textContent = exposure.total ? exposure.total + " of exposure" : "Exposure: " + exposure.frames;
@@ -336,7 +367,7 @@
       summary.hidden = !exposure;
       const facts = document.getElementById("imageFacts");
       facts.replaceChildren();
-      const rows = item.details.split("\n").filter(row => /^(Date|Scope|Lens|Filter|Distance|Constellation|Capture details):/.test(row));
+      const rows = shot.details.split("\n").filter(row => /^(Date|Scope|Lens|Filter|Distance|Constellation|Capture details):/.test(row));
       if (item.objects) rows.unshift("In this image: " + item.objects);
       for (const row of rows) {
         const p = document.createElement("p");
@@ -385,6 +416,8 @@
     function followHash() {
       let id;
       try { id = decodeURIComponent(location.hash.slice(1)); } catch { dismissViewer(); return; }
+      const dated = dates.get(id);
+      if (dated) return showImage(dated.item, false, dated.shot);
       if (id === "moon-enhanced") return showImage(byId.get("moon"), true);
       const item = byId.get(aliases[id] || id);
       if (item) showImage(item);
@@ -413,7 +446,7 @@
     lightboxImage.addEventListener("click", () => { if (!suppressImageClick) toggleZoom(); suppressImageClick = false; });
     lightbox.addEventListener("keydown", event => {
       if (event.key === "Tab") {
-        const controls = [...lightbox.querySelectorAll("button:not(:disabled), a[href], summary, input:not(:disabled)")]
+        const controls = [...lightbox.querySelectorAll("button:not(:disabled), a[href], summary, select:not(:disabled), input:not(:disabled)")]
           .filter(element => element.getClientRects().length > 0);
         const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) {
@@ -425,7 +458,7 @@
         }
         return;
       }
-      if (event.target.matches("input, textarea") || event.altKey || event.ctrlKey || event.metaKey || zoomed) return;
+      if (event.target.matches("input, textarea, select") || event.altKey || event.ctrlKey || event.metaKey || zoomed) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
         navigateImage(event.key === "ArrowLeft" ? -1 : 1);
@@ -465,7 +498,7 @@
     document.getElementById("shareImage").addEventListener("click", async () => {
       const sharedItem = currentItem;
       const url = new URL(location.href);
-      url.hash = location.hash === "#moon-enhanced" ? "moon-enhanced" : sharedItem.id;
+      url.hash = location.hash === "#moon-enhanced" ? "moon-enhanced" : currentLink;
       url.search = "";
       try {
         await navigator.clipboard.writeText(url.href);

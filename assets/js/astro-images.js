@@ -4,17 +4,19 @@ window.astroGallery = (() => {
   const imageData = [
     {
       id: "moon",
-      description: "Bright rays fan out from Tycho across the southern highlands. Switch to enhanced color to see subtle differences in the lunar plains.",
+      description: "Bright rays fan out from Tycho across the southern highlands. Switch to the mineral view to see the blue and copper hues of the lunar plains.",
       title: "Moon",
       category: "Solar System",
-      src: "./astro/moon-2026-natural.jpg",
-      enhancedSrc: "./astro/moon-2026-enhanced.jpg",
+      src: "./astro/moon-2026-natural.jpg?v=20261226",
+      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226",
       details: `Date: 12/25/2026
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
-Mosaic: 4 panels, 14 frames per panel
-Exposure: 42 × 8.2 ms and 14 × 12.67 ms
-Processing: Both views use the same 56 frames. Enhanced color amplifies the color differences in the natural mosaic.`,
+Mosaic: 4 panels, sharpest 5% per region
+Frames per region: 30 in A, B and C, 21 in D
+Exposure: 8.2 ms in A, C and D, 12.67 ms in B
+Gain: 100
+Processing: The mineral view amplifies color differences in the same sharpened mosaic while preserving brightness.`,
       date: "2026-12-25",
       rank: 1
     },
@@ -24,8 +26,18 @@ Processing: Both views use the same 56 frames. Enhanced color amplifies the colo
       description: "Cloud bands trace the atmosphere of the largest planet in our Solar System.",
       title: "Jupiter",
       category: "Solar System",
-      src: "./astro/Jupiter.jpg",
-      details: `Date: 11/10/2025
+      src: "./astro/jupiter-2026-12-26.jpg",
+      date: "2026-12-26",
+      rank: 2,
+      details: `Date: 12/26/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Gain: 220
+Subs: 350 × 10 ms`,
+      previous: [{
+        src: "./astro/Jupiter.jpg",
+        date: "2025-11-10",
+        details: `Date: 11/10/2025
 Gain: 101
 Offset: 50
 Subs: 1000 frames
@@ -33,8 +45,22 @@ Scope: Celestron C8
 Filter: None
 FOV modifier: None
 Distance: 39 lm`,
-      date: "2025-11-10",
-      rank: 2
+      }]
+    },
+
+    {
+      id: "saturn",
+      description: "Saturn’s rings cross the disk at a shallow angle, with a narrow gap visible on either side of the planet.",
+      title: "Saturn",
+      category: "Solar System",
+      src: "./astro/saturn-2026-12-25.jpg",
+      date: "2026-12-25",
+      rank: 2.5,
+      details: `Date: 12/25/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Gain: 340
+Subs: 200 × 10 ms`
     },
 
     {

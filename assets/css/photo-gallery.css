@@ -389,3 +389,28 @@ button, .viewer-toolbar a { min-height: 44px; }
 @media (max-width: 355px) {
   .image-panel .image-position { display: none; }
 }
+
+.date-options:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .85rem;
+  color: #ccc;
+}
+.date-options select {
+  color-scheme: dark;
+  background-color: #171717;
+  color: var(--text);
+  border: 1px solid #555;
+  border-radius: 6px;
+  font: inherit;
+  padding: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.date-options select:hover { border-color: white; }
+.date-options select:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+@media (max-width: 800px) {
+  .date-options { flex: 1 0 calc(100% + 44px); margin-right: -44px; }
+  .date-options select { flex: 1; font-size: 1rem; }
+}
