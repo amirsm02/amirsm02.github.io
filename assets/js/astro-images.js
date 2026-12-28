@@ -29,7 +29,7 @@ Processing: Both views use the same sharpened mosaic. The mineral view amplifies
       description: "Cloud bands trace the atmosphere of the largest planet in our Solar System.",
       title: "Jupiter",
       category: "Solar System",
-      src: "./astro/jupiter-2026-12-28.jpg",
+      src: "./astro/jupiter-2026-12-28.jpg?v=20261228-2",
       framing: {x: .498, y: .503, span: .77},
       planetSize: 220,
       date: "2026-12-28",
