@@ -11,7 +11,11 @@ window.astroGallery = (() => {
       category: "Solar System",
       src: "./astro/moon-2026-12-28-natural.jpg",
       enhancedSrc: "./astro/moon-2026-12-28-enhanced.jpg",
-      framing: {x: .5, y: .5, span: .91734},
+      // Use one zoomed disk diameter for all dates. The lunar angles (degrees)
+      // describe the clockwise correction to north up and the fitted viewpoint
+      // from 13 common craters, shared by both colors of each mosaic.
+      zoomDiameter: 5149,
+      framing: {x: .5, y: .5, span: .9173343, lunar: {northUp: -1.40242, lat: 1.9396, lon: 7.43228}},
       date: "2026-12-28",
       rank: 1,
       // Rounded illumination at the mosaic midpoints, using Pacific dates.
@@ -27,7 +31,7 @@ Processing: The mineral view amplifies subtle color differences while preserving
       previous: [{
         src: "./astro/moon-2026-natural.jpg?v=20261226-4",
         enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-5",
-        framing: {x: .5, y: .5, span: .935},
+        framing: {x: .5, y: .5, span: .93544004, lunar: {northUp: 13.8504, lat: -1.53731, lon: 4.61697}},
         date: "2026-12-25",
         description: "Bright rays fan out from Tycho across the southern highlands. Switch to the mineral view to see the blue and copper hues of the lunar plains.",
         details: `Date: 12/25/2026

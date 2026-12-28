@@ -292,13 +292,13 @@ button, .viewer-toolbar a { min-height: 44px; }
 .gallery-card .planet-frame > img {
   --diameter: min(50cqmin, var(--planet-size) * .68);
 }
-.lightbox-image-wrap.planet-frame > img {
+.lightbox-image-wrap.planet-frame img {
   --diameter: min(52cqmin, var(--planet-size));
 }
 .planet-frame {
   --sky-edge: .62;
 }
-.solar-frame:not(.zoomed) > img {
+.solar-frame:not(.zoomed) img {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -309,6 +309,19 @@ button, .viewer-toolbar a { min-height: 44px; }
   max-height: none;
   mask-image: radial-gradient(circle at var(--subject-x) var(--subject-y),
     #000 calc(var(--diameter) * .51), transparent calc(var(--diameter) * var(--sky-edge, .535)));
+}
+.lunar-frame img { rotate: var(--north-up); }
+.image-surface { display: contents; }
+/* Keep the rotated sky corners out of the scrollable area. */
+.lunar-frame.zoomed .image-surface {
+  display: block;
+  width: max-content;
+  overflow: clip;
+  background: #000;
+}
+.lunar-frame.zoomed img {
+  aspect-ratio: 1;
+  mask-image: radial-gradient(circle closest-side, #000 96%, transparent 100%);
 }
 /* Keep the caption in the black margin, clear of the limb and rings. */
 .gallery-card .solar-frame + .card-overlay {

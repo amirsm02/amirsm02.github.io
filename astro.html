@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261228-3">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261228-4">
 </head>
 
 <body>
@@ -75,7 +75,9 @@
         </nav>
         <span id="colorStatus" class="color-status" role="status"></span>
         <div id="imageViewport" class="lightbox-image-wrap">
-          <img id="lightboxImage" class="lightbox-image" alt="" draggable="false">
+          <div class="image-surface">
+            <img id="lightboxImage" class="lightbox-image" alt="" draggable="false">
+          </div>
         </div>
       </div>
       <div class="lightbox-copy">
@@ -99,7 +101,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261228-3"></script>
+  <script src="./assets/js/astro-images.js?v=20261228-4"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -179,6 +181,9 @@
     function applyFraming(frame, {framing, planetSize}) {
       frame.classList.toggle("solar-frame", !!framing);
       frame.classList.toggle("planet-frame", !!planetSize);
+      frame.classList.toggle("lunar-frame", !!framing?.lunar);
+      if (framing?.lunar) frame.style.setProperty("--north-up", framing.lunar.northUp + "deg");
+      else frame.style.removeProperty("--north-up");
       if (planetSize) frame.style.setProperty("--planet-size", planetSize + "px");
       else frame.style.removeProperty("--planet-size");
       if (!framing) return;
@@ -273,12 +278,49 @@
       zoomButton.setAttribute("aria-pressed", "false");
     }
 
+    // Follow the terrain at the viewport center across libration. Only move
+    // the scroll position, preserving the photographs and their real shadows.
+    function lunarAnchor(next) {
+      const from = viewerFraming.lunar;
+      const size = parseFloat(getComputedStyle(lightboxImage).width);
+      const radius = size * viewerFraming.span / 2;
+      const x = (viewport.scrollLeft + viewport.clientWidth / 2 - size / 2) / radius;
+      const y = (viewport.scrollTop + viewport.clientHeight / 2 - size / 2) / radius;
+      const r2 = x*x + y*y;
+      if (from === next || r2 >= 1) return {x, y};
+
+      // Invert the perspective projection used for the crater measurements.
+      // Coordinates point right, down and toward Earth, in lunar radii.
+      const d = .00455; // lunar radius / distance to observer
+      const z = (d*r2 + Math.sqrt(1 - (1 - d*d)*r2)) / (1 + d*d*r2);
+      function rotate(a, b, degrees) {
+        const t = degrees * Math.PI / 180;
+        return [a*Math.cos(t) - b*Math.sin(t), a*Math.sin(t) + b*Math.cos(t)];
+      }
+      const [equatorY, equatorZ] = rotate(y*(1 - d*z), z, from.lat);
+      const [turnedZ, newX] = rotate(equatorZ, x*(1 - d*z), from.lon - next.lon);
+      const [newY, newZ] = rotate(equatorY, turnedZ, -next.lat);
+      if (newZ <= d) return {x, y}; // beyond the visible limb
+      return {x: newX / (1 - d*newZ), y: newY / (1 - d*newZ)};
+    }
+
+    function zoomLunarDisk({x, y}) {
+      const diameter = Math.max(currentItem.zoomDiameter, viewport.clientWidth * 2);
+      const size = diameter / viewerFraming.span;
+      lightboxImage.style.width = size + "px";
+      viewport.scrollTo((size + x * diameter - viewport.clientWidth) / 2,
+                        (size + y * diameter - viewport.clientHeight) / 2);
+    }
+
     function toggleZoom() {
       if (!lightboxImage.complete || !lightboxImage.naturalWidth) return;
       if (zoomed) { resetZoom(); return; }
       const fitWidth = lightboxImage.clientWidth;
       zoomed = true;
       viewport.classList.add("zoomed");
+      zoomButton.textContent = "Fit image";
+      zoomButton.setAttribute("aria-pressed", "true");
+      if (viewerFraming?.lunar) return zoomLunarDisk({x: 0, y: 0});
       // A full viewport multiple would magnify a small planetary disk excessively.
       const zoomWidth = currentItem.planetSize
         ? fitWidth * 2
@@ -286,8 +328,6 @@
       lightboxImage.style.width = zoomWidth + "px";
       const {x, y} = viewerFraming || {x: .5, y: .5};
       viewport.scrollTo(lightboxImage.clientWidth * x - viewport.clientWidth / 2, lightboxImage.clientHeight * y - viewport.clientHeight / 2);
-      zoomButton.textContent = "Fit image";
-      zoomButton.setAttribute("aria-pressed", "true");
     }
 
     const colorOptions = document.getElementById("colorOptions");
@@ -295,11 +335,11 @@
     // Keep gallery navigation on the parent item while viewing a particular capture.
     let currentCapture = null;
     let enhancedColor = false;
-    let pendingColor = null;
+    let pendingVariant = null;
     let viewerFraming;
 
     function displayColor(item, enhanced) {
-      pendingColor = null;
+      pendingVariant = null;
       enhancedColor = enhanced;
       colorStatus.textContent = "";
       colorOptions.hidden = !item.enhancedSrc;
@@ -317,36 +357,41 @@
       document.getElementById("originalImage").href = src;
     }
 
-    colorOptions.addEventListener("click", async event => {
+    colorOptions.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button || !currentCapture?.enhancedSrc) return;
-      const item = currentCapture;
-      const enhanced = button.dataset.color === "enhanced";
-      if (button.getAttribute("aria-pressed") === "true") {
-        pendingColor = null;
+      switchVariant(captureDate.value || currentLink, button.dataset.color === "enhanced");
+    });
+
+    async function switchVariant(link, enhanced) {
+      if (link === currentLink && enhanced === enhancedColor) {
+        pendingVariant = null;
         colorStatus.textContent = "";
         return;
       }
-      // Decode the full-size alternative before swapping, keeping the same zoom and scroll.
+      // Swap the photograph and its orientation together, even on a slow connection.
+      const item = dates.get(link)?.shot || currentItem;
       const next = new Image();
-      pendingColor = next;
+      pendingVariant = next;
       colorStatus.textContent = "Loading…";
       next.src = enhanced ? item.enhancedSrc : item.src;
       try {
         await next.decode();
       } catch {
-        if (pendingColor === next) {
-          pendingColor = null;
-          colorStatus.textContent = "Couldn’t load this color. Try again.";
+        if (pendingVariant === next) {
+          pendingVariant = null;
+          captureDate.value = currentLink;
+          colorStatus.textContent = "Couldn’t load this image. Try again.";
         }
         return;
       }
-      if (pendingColor !== next || item !== currentCapture) return;
-      displayColor(item, enhanced);
-      history.replaceState(history.state, "", "#" + currentLink + (enhanced ? "-enhanced" : ""));
+      if (pendingVariant !== next) return;
+      history.replaceState(history.state, "", "#" + link + (enhanced ? "-enhanced" : ""));
+      if (link !== currentLink) return followHash();
+      displayColor(currentCapture, enhanced);
       document.getElementById("shareLink").hidden = true;
       document.getElementById("shareStatus").textContent = "";
-    });
+    }
 
     const dateOptions = document.getElementById("dateOptions");
     const captureDate = document.getElementById("captureDate");
@@ -360,12 +405,15 @@
     });
     let currentLink;
     captureDate.addEventListener("change", () => {
+      if (viewerFraming?.lunar) return switchVariant(captureDate.value, enhancedColor);
       history.replaceState(history.state, "", "#" + captureDate.value + (enhancedColor ? "-enhanced" : ""));
       followHash();
     });
 
     function showImage(item, enhanced = false, shot = item) {
       const opening = !lightbox.open;
+      const anchor = zoomed && viewerFraming?.lunar && shot.framing?.lunar
+        ? lunarAnchor(shot.framing.lunar) : null;
       currentItem = item;
       currentCapture = shot === item ? item : {...item, ...shot};
       currentLink = shot === item ? item.id : item.id + "-" + shot.date;
@@ -380,9 +428,10 @@
         captureDate.value = currentLink;
       }
       if (!viewerItems.some(image => image.id === item.id)) viewerItems = [...imageData].sort((a,b) => featuredRank(a) - featuredRank(b));
-      resetZoom();
+      if (!anchor) resetZoom();
       zoomButton.disabled = true;
       displayColor(currentCapture, enhanced && !!currentCapture.enhancedSrc);
+      if (anchor) zoomLunarDisk(anchor);
       viewInSkyAtlas.hidden = !Object.hasOwn(skyPlates, item.id);
       if (viewInSkyAtlas.hidden) viewInSkyAtlas.removeAttribute("href");
       else viewInSkyAtlas.href = atlasHref + "#" + item.id;
@@ -435,7 +484,7 @@
 
     function dismissViewer() {
       if (!lightbox.open) return;
-      pendingColor = null;
+      pendingVariant = null;
       lightbox.close();
       resetZoom();
       lightboxImage.removeAttribute("src");
