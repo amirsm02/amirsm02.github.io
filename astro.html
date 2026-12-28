@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261228-1">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261228-3">
 </head>
 
 <body>
@@ -62,16 +62,18 @@
           <button id="nextImage" type="button" aria-label="Next image">→</button>
           <button id="zoomImage" type="button" aria-pressed="false">Zoom in</button>
           <a id="originalImage" target="_blank" rel="noopener">Original ↗</a>
-          <div id="colorOptions" class="color-options" role="group" aria-label="Moon color" hidden>
-            <button type="button" aria-pressed="true" data-color="natural">Natural color</button>
-            <button type="button" aria-pressed="false" data-color="enhanced">Mineral Moon</button>
+          <div class="capture-options">
+            <div id="colorOptions" class="color-options" role="group" aria-label="Moon color" hidden>
+              <button type="button" aria-pressed="true" data-color="natural">Natural color</button>
+              <button type="button" aria-pressed="false" data-color="enhanced">Mineral Moon</button>
+            </div>
+            <label id="dateOptions" class="date-options" hidden>
+              Capture date
+              <select id="captureDate"></select>
+            </label>
           </div>
-          <label id="dateOptions" class="date-options" hidden>
-            Capture date
-            <select id="captureDate"></select>
-          </label>
-          <span id="colorStatus" class="color-status" role="status"></span>
         </nav>
+        <span id="colorStatus" class="color-status" role="status"></span>
         <div id="imageViewport" class="lightbox-image-wrap">
           <img id="lightboxImage" class="lightbox-image" alt="" draggable="false">
         </div>
@@ -97,7 +99,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261228-2"></script>
+  <script src="./assets/js/astro-images.js?v=20261228-3"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -143,7 +145,7 @@
       const query = search.value.trim().toLowerCase().replace(/\s+/g, "");
       return imageData
         .filter(item => activeCategory === "View All" || item.category === activeCategory)
-        .filter(item => [item.title, item.objects, item.description, item.category, item.details, ...(item.previous || []).map(shot => shot.details)].join(" ").toLowerCase().replace(/\s+/g, "").includes(query))
+        .filter(item => [item.title, item.objects, item.description, item.category, item.details, ...(item.previous || []).flatMap(shot => [shot.details, shot.description])].join(" ").toLowerCase().replace(/\s+/g, "").includes(query))
         .sort((a, b) => activeSort === "date"
           ? (b.date || "").localeCompare(a.date || "") || featuredRank(a) - featuredRank(b)
           : featuredRank(a) - featuredRank(b));
@@ -290,11 +292,15 @@
 
     const colorOptions = document.getElementById("colorOptions");
     const colorStatus = document.getElementById("colorStatus");
+    // Keep gallery navigation on the parent item while viewing a particular capture.
+    let currentCapture = null;
+    let enhancedColor = false;
     let pendingColor = null;
     let viewerFraming;
 
     function displayColor(item, enhanced) {
       pendingColor = null;
+      enhancedColor = enhanced;
       colorStatus.textContent = "";
       colorOptions.hidden = !item.enhancedSrc;
       const mode = enhanced ? "enhanced" : "natural";
@@ -305,14 +311,16 @@
       viewerFraming = item.framing;
       applyFraming(viewport, item);
       lightboxImage.src = src;
-      lightboxImage.alt = item.enhancedSrc ? item.title + (enhanced ? " in enhanced mineral color" : " in natural color") : item.title;
+      const color = item.enhancedSrc ? (enhanced ? " in enhanced mineral color" : " in natural color") : "";
+      const date = item.previous ? ", " + formatDate.format(new Date(item.date)) : "";
+      lightboxImage.alt = item.title + color + date;
       document.getElementById("originalImage").href = src;
     }
 
     colorOptions.addEventListener("click", async event => {
       const button = event.target.closest("button");
-      if (!button || !currentItem?.enhancedSrc) return;
-      const item = currentItem;
+      if (!button || !currentCapture?.enhancedSrc) return;
+      const item = currentCapture;
       const enhanced = button.dataset.color === "enhanced";
       if (button.getAttribute("aria-pressed") === "true") {
         pendingColor = null;
@@ -333,9 +341,9 @@
         }
         return;
       }
-      if (pendingColor !== next || item !== currentItem) return;
+      if (pendingColor !== next || item !== currentCapture) return;
       displayColor(item, enhanced);
-      history.replaceState(history.state, "", "#" + item.id + (enhanced ? "-enhanced" : ""));
+      history.replaceState(history.state, "", "#" + currentLink + (enhanced ? "-enhanced" : ""));
       document.getElementById("shareLink").hidden = true;
       document.getElementById("shareStatus").textContent = "";
     });
@@ -344,20 +352,22 @@
     const captureDate = document.getElementById("captureDate");
     const dates = new Map();
     for (const item of imageData) {
-      for (const shot of item.previous || []) dates.set(item.id + "-" + shot.date, {item, shot});
+      if (!item.previous?.length) continue;
+      for (const shot of [item, ...item.previous]) dates.set(item.id + "-" + shot.date, {item, shot});
     }
     const formatDate = new Intl.DateTimeFormat("en-US", {
       timeZone: "UTC", month: "short", day: "numeric", year: "numeric"
     });
     let currentLink;
     captureDate.addEventListener("change", () => {
-      history.replaceState(history.state, "", "#" + captureDate.value);
+      history.replaceState(history.state, "", "#" + captureDate.value + (enhancedColor ? "-enhanced" : ""));
       followHash();
     });
 
     function showImage(item, enhanced = false, shot = item) {
       const opening = !lightbox.open;
       currentItem = item;
+      currentCapture = shot === item ? item : {...item, ...shot};
       currentLink = shot === item ? item.id : item.id + "-" + shot.date;
       dateOptions.hidden = !item.previous?.length;
       if (!dateOptions.hidden) {
@@ -372,14 +382,16 @@
       if (!viewerItems.some(image => image.id === item.id)) viewerItems = [...imageData].sort((a,b) => featuredRank(a) - featuredRank(b));
       resetZoom();
       zoomButton.disabled = true;
-      displayColor(shot === item ? item : {...item, ...shot}, enhanced);
-      if (item.previous) lightboxImage.alt = item.title + ", " + formatDate.format(new Date(shot.date));
+      displayColor(currentCapture, enhanced && !!currentCapture.enhancedSrc);
       viewInSkyAtlas.hidden = !Object.hasOwn(skyPlates, item.id);
       if (viewInSkyAtlas.hidden) viewInSkyAtlas.removeAttribute("href");
       else viewInSkyAtlas.href = atlasHref + "#" + item.id;
       document.getElementById("lightboxTitle").textContent = item.title;
-      document.getElementById("lightboxCategory").textContent = item.category;
-      document.getElementById("imageDescription").textContent = item.description;
+      const phase = shot.details.match(/^Phase: (.+)$/m)?.[1];
+      const category = document.getElementById("lightboxCategory");
+      category.textContent = phase || item.category;
+      category.classList.toggle("moon-phase", !!phase);
+      document.getElementById("imageDescription").textContent = currentCapture.description;
       document.getElementById("lightboxDetails").textContent = shot.details;
       document.getElementById("captureDetails").open = false;
       const summary = document.getElementById("exposureSummary");
@@ -428,6 +440,7 @@
       resetZoom();
       lightboxImage.removeAttribute("src");
       currentItem = null;
+      currentCapture = null;
       document.body.style.overflow = "";
       document.title = "Astrophotography | Amir Shapour Mohammadi";
       (lastFocusedCard?.isConnected ? lastFocusedCard : search).focus({preventScroll: true});
@@ -445,11 +458,12 @@
     function followHash() {
       let id;
       try { id = decodeURIComponent(location.hash.slice(1)); } catch { dismissViewer(); return; }
+      const enhanced = id.endsWith("-enhanced");
+      if (enhanced) id = id.replace(/-enhanced$/, "");
       const dated = dates.get(id);
-      if (dated) return showImage(dated.item, false, dated.shot);
-      if (id === "moon-enhanced") return showImage(byId.get("moon"), true);
+      if (dated) return showImage(dated.item, enhanced, dated.shot);
       const item = byId.get(aliases[id] || id);
-      if (item) showImage(item);
+      if (item) showImage(item, enhanced);
       else dismissViewer();
     }
 
@@ -525,15 +539,20 @@
     viewport.addEventListener("pointercancel", () => { gesture = null; suppressImageClick = true; viewport.classList.remove("dragging"); });
 
     document.getElementById("shareImage").addEventListener("click", async () => {
-      const sharedItem = currentItem;
+      const sharedItem = currentCapture;
+      const sharedColor = enhancedColor;
+      const stillSelected = () => currentCapture === sharedItem && enhancedColor === sharedColor;
       const url = new URL(location.href);
-      url.hash = location.hash === "#moon-enhanced" ? "moon-enhanced" : currentLink;
+      // A shared Moon link should still open this night's image after a new upload.
+      const key = sharedItem.enhancedSrc && sharedItem.previous?.length
+        ? sharedItem.id + "-" + sharedItem.date : currentLink;
+      url.hash = key + (sharedColor ? "-enhanced" : "");
       url.search = "";
       try {
         await navigator.clipboard.writeText(url.href);
-        if (currentItem === sharedItem) document.getElementById("shareStatus").textContent = "Image link copied.";
+        if (stillSelected()) document.getElementById("shareStatus").textContent = "Image link copied.";
       } catch {
-        if (currentItem !== sharedItem) return;
+        if (!stillSelected()) return;
         const field = document.getElementById("shareLink");
         field.value = url.href;
         field.hidden = false;

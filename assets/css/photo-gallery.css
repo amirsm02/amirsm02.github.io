@@ -410,6 +410,14 @@ button, .viewer-toolbar a { min-height: 44px; }
   .card-overlay { opacity: 1; transform: none; background: linear-gradient(transparent, rgba(0,0,0,.86)); }
 }
 
+.lightbox-copy .moon-phase {
+  color: var(--detail-accent);
+  font-size: .95rem;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.capture-options { display: contents; }
+.image-panel { position: relative; }
 .color-options:not([hidden]) {
   display: inline-flex;
   border-radius: 6px;
@@ -425,7 +433,24 @@ button, .viewer-toolbar a { min-height: 44px; }
 .color-options button:hover { color: white; border-color: white; }
 .color-options button:focus-visible { outline: 2px solid white; outline-offset: 2px; z-index: 1; }
 .color-status:empty { display: none; }
-.color-status { font-size: .82rem; color: var(--detail-accent); }
+.color-status {
+  position: absolute; bottom: 10px; left: 12px; z-index: 1;
+  padding: 6px 10px; background: #111; color: var(--detail-accent);
+  font-size: .82rem; pointer-events: none;
+}
+@media (min-width: 801px) {
+  .viewer-toolbar .image-position { margin-right: 0; }
+  #nextImage { margin-right: auto; }
+  .capture-options:has(.color-options:not([hidden])) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .capture-options .color-options:not([hidden]),
+  .color-options:not([hidden]) + .date-options { flex: 1 0 auto; }
+  .color-options button, .color-options:not([hidden]) + .date-options select { flex: 1 0 auto; }
+}
 @media (max-width: 800px) {
   .color-options { flex: 1 0 calc(100% + 44px); margin-right: -44px; }
   .color-options button { flex: 1; padding-inline: 4px; }

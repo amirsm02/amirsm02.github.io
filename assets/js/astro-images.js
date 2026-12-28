@@ -6,22 +6,40 @@ window.astroGallery = (() => {
   const imageData = [
     {
       id: "moon",
-      description: "Bright rays fan out from Tycho across the southern highlands. Switch to the mineral view to see the blue and copper hues of the lunar plains.",
+      description: "Look for the peak inside Tycho near the bottom of the disk. Switch dates to see how the shadows change along the crater rim.",
       title: "Moon",
       category: "Solar System",
-      src: "./astro/moon-2026-natural.jpg?v=20261226-4",
-      framing: {x: .5, y: .5, span: .935},
-      enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-5",
-      details: `Date: 12/25/2026
+      src: "./astro/moon-2026-12-28-natural.jpg",
+      enhancedSrc: "./astro/moon-2026-12-28-enhanced.jpg",
+      framing: {x: .5, y: .5, span: .91734},
+      date: "2026-12-28",
+      rank: 1,
+      // Rounded illumination at the mosaic midpoints, using Pacific dates.
+      details: `Date: 12/28/2026
+Phase: Waning gibbous · 75% illuminated
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Mosaic: 4 panels, 405 frames per panel
+Frames per region: 40 selected for sharpness
+Exposure: 8 ms per frame
+Gain: 235
+Processing: The mineral view amplifies subtle color differences while preserving the brightness and detail of the natural view.`,
+      previous: [{
+        src: "./astro/moon-2026-natural.jpg?v=20261226-4",
+        enhancedSrc: "./astro/moon-2026-enhanced.jpg?v=20261226-5",
+        framing: {x: .5, y: .5, span: .935},
+        date: "2026-12-25",
+        description: "Bright rays fan out from Tycho across the southern highlands. Switch to the mineral view to see the blue and copper hues of the lunar plains.",
+        details: `Date: 12/25/2026
+Phase: Waning gibbous · 92% illuminated
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
 Mosaic: 4 panels, sharpest 5% per region
 Frames per region: 30 in A, B and C, 21 in D
 Exposure: 8.2 ms in A, C and D, 12.67 ms in B
 Gain: 100
-Processing: Both views use the same sharpened mosaic. The mineral view amplifies subtle color differences across the lunar surface.`,
-      date: "2026-12-25",
-      rank: 1
+Processing: Both views use the same sharpened mosaic. The mineral view amplifies subtle color differences across the lunar surface.`
+      }]
     },
 
     {
