@@ -8,7 +8,7 @@
   <title>Astrophotography | Amir Shapour Mohammadi</title>
 
   <link rel="stylesheet" href="./assets/css/astro-theme.css?v=20261206-1">
-  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261226-3">
+  <link rel="stylesheet" href="./assets/css/photo-gallery.css?v=20261228-1">
 </head>
 
 <body>
@@ -97,7 +97,7 @@
     </article>
   </dialog>
 
-  <script src="./assets/js/astro-images.js?v=20261226-5"></script>
+  <script src="./assets/js/astro-images.js?v=20261228-1"></script>
   <script src="./assets/data/astro-sky-plates.js?v=20261206-1"></script>
   <script>
     "use strict";
@@ -174,8 +174,11 @@
     mobile.addEventListener("change", syncPicker);
     syncPicker();
 
-    function applyFraming(frame, framing) {
+    function applyFraming(frame, {framing, planetSize}) {
       frame.classList.toggle("solar-frame", !!framing);
+      frame.classList.toggle("planet-frame", !!planetSize);
+      if (planetSize) frame.style.setProperty("--planet-size", planetSize + "px");
+      else frame.style.removeProperty("--planet-size");
       if (!framing) return;
       frame.style.setProperty("--subject-x", framing.x * 100 + "%");
       frame.style.setProperty("--subject-y", framing.y * 100 + "%");
@@ -222,7 +225,7 @@
         overlay.append(title, category);
         if (item.framing) {
           const frame = document.createElement("span");
-          applyFraming(frame, item.framing);
+          applyFraming(frame, item);
           frame.append(image);
           card.append(frame);
         } else {
@@ -274,7 +277,11 @@
       const fitWidth = lightboxImage.clientWidth;
       zoomed = true;
       viewport.classList.add("zoomed");
-      lightboxImage.style.width = Math.max(lightboxImage.naturalWidth, viewport.clientWidth * 2, fitWidth * 2) + "px";
+      // A full viewport multiple would magnify a small planetary disk excessively.
+      const zoomWidth = currentItem.planetSize
+        ? fitWidth * 2
+        : Math.max(lightboxImage.naturalWidth, viewport.clientWidth * 2, fitWidth * 2);
+      lightboxImage.style.width = zoomWidth + "px";
       const {x, y} = viewerFraming || {x: .5, y: .5};
       viewport.scrollTo(lightboxImage.clientWidth * x - viewport.clientWidth / 2, lightboxImage.clientHeight * y - viewport.clientHeight / 2);
       zoomButton.textContent = "Fit image";
@@ -296,7 +303,7 @@
       }
       const src = enhanced ? item.enhancedSrc : item.src;
       viewerFraming = item.framing;
-      applyFraming(viewport, viewerFraming);
+      applyFraming(viewport, item);
       lightboxImage.src = src;
       lightboxImage.alt = item.enhancedSrc ? item.title + (enhanced ? " in enhanced mineral color" : " in natural color") : item.title;
       document.getElementById("originalImage").href = src;

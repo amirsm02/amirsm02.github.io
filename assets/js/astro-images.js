@@ -29,16 +29,26 @@ Processing: Both views use the same sharpened mosaic. The mineral view amplifies
       description: "Cloud bands trace the atmosphere of the largest planet in our Solar System.",
       title: "Jupiter",
       category: "Solar System",
-      src: "./astro/jupiter-2026-12-26.jpg?v=20261226-4",
-      framing: {x: .502, y: .505, span: .661},
-      date: "2026-12-26",
+      src: "./astro/jupiter-2026-12-28.jpg",
+      framing: {x: .498, y: .503, span: .77},
+      planetSize: 220,
+      date: "2026-12-28",
       rank: 2,
-      details: `Date: 12/26/2026
+      details: `Date: 12/28/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Gain: 220
+Subs: 571 × 35 ms`,
+      previous: [{
+        src: "./astro/jupiter-2026-12-26.jpg?v=20261226-4",
+        framing: {x: .502, y: .505, span: .661},
+        date: "2026-12-26",
+        details: `Date: 12/26/2026
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
 Gain: 220
 Subs: 350 × 10 ms`,
-      previous: [{
+      }, {
         src: "./astro/Jupiter.jpg",
         framing: {x: .495, y: .506, span: .346},
         date: "2025-11-10",
@@ -58,15 +68,43 @@ Distance: 39 lm`,
       description: "Saturn’s rings cross the disk at a shallow angle, with a narrow gap visible on either side of the planet.",
       title: "Saturn",
       category: "Solar System",
-      src: "./astro/saturn-2026-12-25.jpg?v=20261226-4",
-      framing: {x: .501, y: .509, span: .569},
-      date: "2026-12-25",
+      src: "./astro/saturn-2026-12-27.jpg",
+      framing: {x: .502, y: .491, span: .77},
+      planetSize: 220,
+      date: "2026-12-27",
       rank: 2.5,
-      details: `Date: 12/25/2026
+      details: `Date: 12/27/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Gain: 263
+Subs: 907 × 22 ms`,
+      previous: [{
+        src: "./astro/saturn-2026-12-25.jpg?v=20261226-4",
+        framing: {x: .501, y: .509, span: .569},
+        date: "2026-12-25",
+        details: `Date: 12/25/2026
 Scope: Celestron C8
 Camera: ZWO ASI533MC Pro
 Gain: 340
 Subs: 200 × 10 ms`
+      }]
+    },
+
+    {
+      id: "mars",
+      description: "A pale patch near the north pole stands out above a darker region on the left of the disk. Mars spanned just 24 pixels on the camera sensor.",
+      title: "Mars",
+      category: "Solar System",
+      src: "./astro/mars-2026-12-28.jpg",
+      framing: {x: .494, y: .512, span: .186},
+      planetSize: 112,
+      date: "2026-12-28",
+      rank: 2.75,
+      details: `Date: 12/28/2026
+Scope: Celestron C8
+Camera: ZWO ASI533MC Pro
+Subs: 1,659 frames
+Angular diameter: 9.93″`
     },
 
     {

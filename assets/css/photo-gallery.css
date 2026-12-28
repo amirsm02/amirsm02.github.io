@@ -282,22 +282,33 @@ button, .viewer-toolbar a { min-height: 44px; }
   aspect-ratio: 1;
 }
 .solar-frame:not(.zoomed) {
+  --diameter: 76cqmin;
   container-type: size;
   overflow: clip;
   background: #000;
 }
-/* A common diameter in the fitted view. Fade only the surrounding sky.
-   Zoom uses the unmasked source at its full aspect ratio. */
+/* Keep the Sun and Moon large. Limit the diameter of low-resolution planets
+   (including the rings) and fade only the sky beyond the limb. */
+.gallery-card .planet-frame > img {
+  --diameter: min(50cqmin, var(--planet-size) * .68);
+}
+.lightbox-image-wrap.planet-frame > img {
+  --diameter: min(52cqmin, var(--planet-size));
+}
+.planet-frame {
+  --sky-edge: .62;
+}
 .solar-frame:not(.zoomed) > img {
   position: absolute;
   left: 50%;
   top: 50%;
   translate: calc(-1 * var(--subject-x)) calc(-1 * var(--subject-y));
-  width: calc(76cqmin / var(--subject-span));
+  width: calc(var(--diameter) / var(--subject-span));
   height: auto;
   max-width: none;
   max-height: none;
-  mask-image: radial-gradient(circle at var(--subject-x) var(--subject-y), #000 38.7cqmin, transparent 40.5cqmin);
+  mask-image: radial-gradient(circle at var(--subject-x) var(--subject-y),
+    #000 calc(var(--diameter) * .51), transparent calc(var(--diameter) * var(--sky-edge, .535)));
 }
 /* Keep the caption in the black margin, clear of the limb and rings. */
 .gallery-card .solar-frame + .card-overlay {
@@ -340,6 +351,8 @@ button, .viewer-toolbar a { min-height: 44px; }
 .lightbox-image { height: 100%; max-height: none; cursor: zoom-in; }
 .lightbox-image-wrap.zoomed { overflow: auto; touch-action: auto; }
 .zoomed .lightbox-image { max-width: none; height: auto; cursor: grab; }
+.planet-frame.zoomed { display: flex; background: black; }
+.planet-frame.zoomed .lightbox-image { flex: none; margin: auto; }
 .zoomed.dragging .lightbox-image { cursor: grabbing; }
 .lightbox-copy { padding-top: 58px; }
 .lightbox-copy h2 { margin-right: 0; font-size: 1.3rem; }
